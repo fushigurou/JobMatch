@@ -1,0 +1,460 @@
+.cv-parser-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(8px);
+}
+
+.cv-parser-modal {
+    width: min(100%, 900px);
+    max-height: min(90vh, 920px);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 0.5px solid #e5e7eb;
+    box-shadow: 0 28px 64px rgba(15, 23, 42, 0.22);
+}
+
+.cv-parser-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 22px 24px;
+    border-bottom: 0.5px solid #e5e7eb;
+}
+
+.cv-parser-modal__title,
+.cv-review-section h3 {
+    margin: 0;
+    color: #1a2d6b;
+    font-weight: 900;
+}
+
+.cv-parser-modal__title {
+    font-size: 1.45rem;
+}
+
+.cv-parser-modal__subtitle {
+    margin: 6px 0 0;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+.cv-parser-modal__close,
+.cv-parser-modal__back,
+.cv-review-icon-button,
+.cv-review-button,
+.cv-review-skill button {
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+}
+
+.cv-parser-modal__close {
+    width: 42px;
+    height: 42px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+    color: #475569;
+}
+
+.cv-parser-modal__close:disabled,
+.cv-parser-modal__back:disabled,
+.cv-review-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.cv-parser-modal__body {
+    overflow: auto;
+    padding: 24px;
+    background: #f0f2f7;
+}
+
+.cv-parser-modal__back {
+    min-height: 38px;
+    padding: 0 12px;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    color: #1a2d6b;
+    font-weight: 800;
+    box-shadow: inset 0 0 0 0.5px #e5e7eb;
+}
+
+.cv-parser-modal__error {
+    margin-bottom: 16px;
+    padding: 13px 14px;
+    border-radius: 12px;
+    background: #fff1f1;
+    color: #e53e3e;
+    font-weight: 800;
+    box-shadow: inset 0 0 0 0.5px rgba(229, 62, 62, 0.22);
+}
+
+.cv-uploader__dropzone {
+    width: 100%;
+    min-height: 330px;
+    padding: 30px;
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 13px;
+    text-align: center;
+    background: #ffffff;
+    color: #475569;
+    transition:
+        border-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.cv-uploader__dropzone:hover {
+    border-color: #1a2d6b;
+    transform: translateY(-1px);
+    box-shadow: 0 18px 34px rgba(26, 45, 107, 0.12);
+}
+
+.cv-uploader__dropzone--loading {
+    border-color: #1a2d6b;
+}
+
+.cv-uploader__dropzone--success {
+    border-color: #22c55e;
+    color: #15803d;
+}
+
+.cv-uploader__dropzone--error {
+    border-color: #e53e3e;
+    color: #e53e3e;
+}
+
+.cv-uploader__icon {
+    width: 72px;
+    height: 72px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8fafc;
+    color: currentColor;
+}
+
+.cv-uploader__spinner {
+    animation: cv-spin 1s linear infinite;
+}
+
+.cv-uploader__title {
+    color: #0f172a;
+    font-size: 1.18rem;
+    font-weight: 900;
+}
+
+.cv-uploader__copy {
+    max-width: 430px;
+    color: currentColor;
+    line-height: 1.55;
+}
+
+.cv-uploader__file {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #1a2d6b;
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.cv-uploader__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+}
+
+.cv-review {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.cv-review-section,
+.cv-review-card {
+    border-radius: 12px;
+    background: #ffffff;
+    border: 0.5px solid #e5e7eb;
+}
+
+.cv-review-section {
+    padding: 18px;
+}
+
+.cv-review-section__header,
+.cv-review-card__summary,
+.cv-review-footer,
+.cv-review-skill-input {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.cv-review-section h3 {
+    font-size: 1.08rem;
+}
+
+.cv-review-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+}
+
+.cv-review-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.cv-review-field--wide {
+    grid-column: 1 / -1;
+}
+
+.cv-review-field span,
+.cv-review-checkbox span {
+    color: #334155;
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.cv-review-field input,
+.cv-review-field select,
+.cv-review-field textarea,
+.cv-review-skill-input input {
+    width: 100%;
+    border: 1px solid #d8dee9;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font: inherit;
+    outline: none;
+}
+
+.cv-review-field input,
+.cv-review-field select,
+.cv-review-skill-input input {
+    min-height: 44px;
+    padding: 0 12px;
+}
+
+.cv-review-field textarea {
+    min-height: 108px;
+    padding: 12px;
+    resize: vertical;
+}
+
+.cv-review-checkbox {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.cv-review-checkbox input {
+    width: 17px;
+    height: 17px;
+    accent-color: #1a2d6b;
+}
+
+.cv-review-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-top: 14px;
+}
+
+.cv-review-skill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 9px 0 12px;
+    border-radius: 999px;
+    background: #edf4ff;
+    color: #1a2d6b;
+    font-weight: 800;
+}
+
+.cv-review-skill button {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(26, 45, 107, 0.09);
+    color: #1a2d6b;
+}
+
+.cv-review-skill-input {
+    margin-top: 14px;
+}
+
+.cv-review-skill-input input {
+    flex: 1 1 220px;
+}
+
+.cv-review-button {
+    min-height: 42px;
+    padding: 0 14px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #f8fafc;
+    color: #1a2d6b;
+    font-weight: 900;
+}
+
+.cv-review-button--primary {
+    min-height: 48px;
+    padding: 0 20px;
+    background: #1a2d6b;
+    color: #ffffff;
+}
+
+.cv-review-button--ghost {
+    background: #eef4ff;
+}
+
+.cv-review-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.cv-review-card {
+    padding: 14px;
+}
+
+.cv-review-card__summary {
+    align-items: flex-start;
+}
+
+.cv-review-card__summary strong,
+.cv-review-card__summary span,
+.cv-review-card__summary small {
+    display: block;
+}
+
+.cv-review-card__summary strong {
+    color: #0f172a;
+    font-weight: 900;
+}
+
+.cv-review-card__summary span {
+    margin-top: 4px;
+    color: #64748b;
+    font-weight: 700;
+}
+
+.cv-review-card__summary small {
+    margin-top: 4px;
+    color: #94a3b8;
+    font-weight: 800;
+}
+
+.cv-review-card__summary p,
+.cv-review-empty {
+    margin: 8px 0 0;
+    color: #64748b;
+    line-height: 1.55;
+}
+
+.cv-review-card__actions {
+    display: inline-flex;
+    gap: 8px;
+}
+
+.cv-review-icon-button {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef4ff;
+    color: #1a2d6b;
+}
+
+.cv-review-icon-button--danger {
+    background: #fff1f1;
+    color: #e53e3e;
+}
+
+.cv-review-footer {
+    justify-content: flex-end;
+}
+
+@keyframes cv-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 760px) {
+    .cv-parser-modal-backdrop {
+        padding: 12px;
+    }
+
+    .cv-parser-modal__header,
+    .cv-parser-modal__body {
+        padding: 18px;
+    }
+
+    .cv-review-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cv-review-field--wide {
+        grid-column: auto;
+    }
+
+    .cv-review-section__header,
+    .cv-review-card__summary,
+    .cv-review-skill-input,
+    .cv-review-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .cv-review-button {
+        width: 100%;
+    }
+}

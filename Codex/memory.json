@@ -1,0 +1,107 @@
+{
+  "last_updated": "2026-05-11T23:10:45.2214564+01:00",
+  "current_phase": "Done",
+  "last_completed_step": "Fixed frontend auth handling so stale JWTs do not affect login and non-credential failures are not shown as invalid credentials",
+  "next_step": "User should refresh the login page and retry signing in",
+  "decisions": [
+    {
+      "decision": "Use Codex/memory.json as the persistent memory file for this project",
+      "reason": "The Codex folder contains the project protocol files and the root Memory.json was created only because the initial root lookup missed the Codex-local files",
+      "timestamp": "2026-05-11T21:06:43.5876832+01:00"
+    },
+    {
+      "decision": "Implement the CV parser feature from prompt_codex.md across Symfony backend and React frontend",
+      "reason": "The prompt requests a complete PDF upload, DeepSeek parsing endpoint, modal upload/review flow, and profile state refresh",
+      "timestamp": "2026-05-11T21:06:43.5876832+01:00"
+    },
+    {
+      "decision": "Use frontend/src/pages/Profile.jsx instead of ProfilePage.jsx",
+      "reason": "The project contains Profile.jsx as the actual routed profile page, so the requested profile-page change belongs there",
+      "timestamp": "2026-05-11T21:13:58.6701803+01:00"
+    },
+    {
+      "decision": "Use frontend/src/data/Locations.js for Tunisia city and region data",
+      "reason": "The prompt named tunisia.js, but the existing project stores the Tunisia data in Locations.js and already imports it in the profile page",
+      "timestamp": "2026-05-11T21:13:58.6701803+01:00"
+    },
+    {
+      "decision": "Expose sanitized DeepSeek HTTP error details to the CV upload UI",
+      "reason": "The previous generic message hid the real cause; logs showed DeepSeek returned HTTP 402 for the user's upload",
+      "timestamp": "2026-05-11T21:24:35.5450762+01:00"
+    },
+    {
+      "decision": "Use OpenRouter for CV parsing with model deepseek/deepseek-v4-flash",
+      "reason": "The user requested switching from a direct DeepSeek key to an OpenRouter key for DeepSeek: DeepSeek V4 Flash",
+      "timestamp": "2026-05-11T22:58:20.7173061+01:00"
+    },
+    {
+      "decision": "Do not attach existing JWTs to public login/register requests",
+      "reason": "Backend logs showed expired-token traffic around login, and stale Authorization headers should not participate in public auth requests",
+      "timestamp": "2026-05-11T23:10:45.2214564+01:00"
+    },
+    {
+      "decision": "Make the login form display invalid credentials only for HTTP 401",
+      "reason": "The previous frontend catch block mislabeled any login/profile/network failure as 'Invalid email or password'",
+      "timestamp": "2026-05-11T23:10:45.2214564+01:00"
+    }
+  ],
+  "modified_files": [
+    "Codex/memory.json",
+    "backend/.env",
+    "backend/config/services.yaml",
+    "backend/src/Controller/CvParserController.php",
+    "backend/src/Service/DeepSeekCvParserService.php",
+    "frontend/src/components/CvParserModal.jsx",
+    "frontend/src/components/CvReviewForm.jsx",
+    "frontend/src/components/CvUploader.jsx",
+    "frontend/src/context/AuthContext.jsx",
+    "frontend/src/pages/Profile.jsx",
+    "frontend/src/pages/Auth.jsx",
+    "frontend/src/services/api.js",
+    "frontend/src/style/CvParser.css"
+  ],
+  "pending": [
+    "User should refresh the browser so the updated auth code is loaded",
+    "User must replace backend/.env OPENROUTER_API_KEY placeholder with a real OpenRouter API key",
+    "Backend server must be restarted after changing backend/.env",
+    "Manual end-to-end PDF parsing requires a working OpenRouter API key and an authenticated user session"
+  ],
+  "errors_encountered": [
+    {
+      "error": "Codex/memory.json was empty",
+      "resolution": "Initialized it with the required memory structure and current session state",
+      "timestamp": "2026-05-11T21:06:43.5876832+01:00"
+    },
+    {
+      "error": "Codex/config.json was empty",
+      "resolution": "Recorded that no project-specific configuration content was available to apply",
+      "timestamp": "2026-05-11T21:06:43.5876832+01:00"
+    },
+    {
+      "error": "Codex/security.md was empty",
+      "resolution": "Recorded that no repository-specific security protocol content was available to apply",
+      "timestamp": "2026-05-11T21:06:43.5876832+01:00"
+    },
+    {
+      "error": "git status and git diff failed because this workspace does not contain a .git directory",
+      "resolution": "Used direct verification commands instead: PHP syntax checks, Symfony container lint, frontend lint, and frontend build",
+      "timestamp": "2026-05-11T21:13:58.6701803+01:00"
+    },
+    {
+      "error": "CV PDF upload displayed 'DeepSeek API request failed.'",
+      "resolution": "Checked backend logs, found DeepSeek HTTP 402, and updated DeepSeekCvParserService to return sanitized status-specific error details",
+      "timestamp": "2026-05-11T21:24:35.5450762+01:00"
+    },
+    {
+      "error": "Direct DeepSeek API account returned HTTP 402 during CV parsing",
+      "resolution": "Switched the service to OpenRouter's chat completions endpoint using model deepseek/deepseek-v4-flash and OPENROUTER_API_KEY",
+      "timestamp": "2026-05-11T22:58:20.7173061+01:00"
+    },
+    {
+      "error": "Login UI showed 'Invalid email or password' even when the backend login route was healthy",
+      "resolution": "Changed request interceptor to skip Authorization on login/register, cleared stale token before login, and made the login form show invalid credentials only for HTTP 401",
+      "timestamp": "2026-05-11T23:10:45.2214564+01:00"
+    }
+  ],
+  "notes": "Session started by reading Codex/codex.md as requested, then Codex/memory.json/config.json/security.md. The root Memory.json that was accidentally created was removed. Verification passed initially: php -l on new backend files, php bin/console lint:container, npm run lint, and npm run build. Follow-up verification passed after error reporting fix: php -l backend/src/Service/DeepSeekCvParserService.php and php bin/console lint:container. OpenRouter switch verification passed: php -l backend/src/Service/DeepSeekCvParserService.php and php bin/console lint:container. Auth fix verification passed: npm run lint, npm run build, php bin/console lint:container, and backend login/profile smoke test with fixture credentials returned login success and profile HTTP 200. Frontend dev server is reachable at http://localhost:5173 and backend is reachable at http://localhost:8000."
+}
