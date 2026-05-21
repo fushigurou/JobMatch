@@ -41,4 +41,22 @@ api.interceptors.response.use(
     }
 );
 
+export function getApiErrorMessage(error, fallback = 'Request failed. Please try again.') {
+    const data = error?.response?.data;
+
+    if (data && typeof data === 'object') {
+        return data.error || data.message || data.detail || data['hydra:description'] || fallback;
+    }
+
+    if (typeof data === 'string' && data.trim()) {
+        return data.trim();
+    }
+
+    if (error?.response?.status === 403) {
+        return 'You do not have permission to complete this request. Refresh the page and try again.';
+    }
+
+    return error?.message || fallback;
+}
+
 export default api;

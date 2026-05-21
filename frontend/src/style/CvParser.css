@@ -297,6 +297,27 @@
     margin-top: 14px;
 }
 
+.cv-review-category-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 14px 0;
+}
+
+.cv-review-category {
+    padding: 14px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 0.5px solid #e5e7eb;
+}
+
+.cv-review-category__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+}
+
 .cv-review-skill {
     display: inline-flex;
     align-items: center;
@@ -326,6 +347,24 @@
 
 .cv-review-skill-input input {
     flex: 1 1 220px;
+}
+
+.cv-review-language-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.cv-review-language-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+    padding: 14px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 0.5px solid #e5e7eb;
 }
 
 .cv-review-button {
@@ -449,9 +488,15 @@
     .cv-review-section__header,
     .cv-review-card__summary,
     .cv-review-skill-input,
+    .cv-review-language-row,
     .cv-review-footer {
         align-items: stretch;
         flex-direction: column;
+    }
+
+    .cv-review-category__header,
+    .cv-review-language-row {
+        grid-template-columns: 1fr;
     }
 
     .cv-review-button {

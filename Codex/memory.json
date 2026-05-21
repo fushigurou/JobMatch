@@ -1,8 +1,8 @@
 {
-  "last_updated": "2026-05-11T23:10:45.2214564+01:00",
+  "last_updated": "2026-05-14T08:45:28.2220951+01:00",
   "current_phase": "Done",
-  "last_completed_step": "Fixed frontend auth handling so stale JWTs do not affect login and non-credential failures are not shown as invalid credentials",
-  "next_step": "User should refresh the login page and retry signing in",
+  "last_completed_step": "Verified the parsed-CV profile 403 fix with PHP syntax checks, Symfony route/container checks, frontend lint/build, mapping validation, and an unauthenticated route smoke test",
+  "next_step": "User should refresh the profile page and test Fill profile from CV with an authenticated profile account",
   "decisions": [
     {
       "decision": "Use Codex/memory.json as the persistent memory file for this project",
@@ -43,28 +43,141 @@
       "decision": "Make the login form display invalid credentials only for HTTP 401",
       "reason": "The previous frontend catch block mislabeled any login/profile/network failure as 'Invalid email or password'",
       "timestamp": "2026-05-11T23:10:45.2214564+01:00"
+    },
+    {
+      "decision": "Place CV fill and add-section actions beside the Profile sections heading",
+      "reason": "The user requested those two buttons be removed from the profile header and moved next to Profile sections",
+      "timestamp": "2026-05-11T23:55:27.5992643+01:00"
+    },
+    {
+      "decision": "Remove the profile overview header bottom border",
+      "reason": "The user requested removing the horizontal line under the profile picture area",
+      "timestamp": "2026-05-11T23:55:27.5992643+01:00"
+    },
+    {
+      "decision": "Do not modify login/logout behavior unless explicitly requested by the user",
+      "reason": "The user asked to record this as security information and instructed not to touch login/logout backend or frontend code without explicit permission",
+      "timestamp": "2026-05-12T00:06:24.8908211+01:00"
+    },
+    {
+      "decision": "Add a dedicated ThemeProvider and icon-only ThemeToggle",
+      "reason": "The user requested switching between light and dark theme from both the login page and inside the app",
+      "timestamp": "2026-05-12T00:14:03.6906525+01:00"
+    },
+    {
+      "decision": "Keep theme work separate from authentication behavior",
+      "reason": "Codex/security.md forbids changing login/logout behavior unless explicitly requested; this task only required visual/theme controls",
+      "timestamp": "2026-05-12T00:14:03.6906525+01:00"
+    },
+    {
+      "decision": "Use a charcoal dark palette with blue, teal, and soft red accents",
+      "reason": "The user requested harmonious colors that do not bother users",
+      "timestamp": "2026-05-12T00:14:03.6906525+01:00"
+    },
+    {
+      "decision": "Store uploaded CV PDFs through a dedicated profile resume endpoint and preview them from the saved URL",
+      "reason": "The resume section previously could save only a filename, which is not enough to open or download the PDF after refresh",
+      "timestamp": "2026-05-12T18:40:21.3898634+01:00"
+    },
+    {
+      "decision": "Open saved CV PDFs in a new browser tab instead of an in-app iframe modal",
+      "reason": "The embedded preview looked cramped and the user requested the full PDF version in another tab",
+      "timestamp": "2026-05-12T22:52:51.4261620+01:00"
+    },
+    {
+      "decision": "Render uploaded profile cover images as an img layer instead of a CSS background image",
+      "reason": "The dark-theme cover background override could replace or obscure the uploaded image; an img layer keeps the picture visible while still allowing themed overlays",
+      "timestamp": "2026-05-12T22:57:56.7848529+01:00"
+    },
+    {
+      "decision": "Move profile entry and logout to the avatar dropdown while leaving auth logic unchanged",
+      "reason": "The user requested a LinkedIn-style menu from the top-right avatar and the security rule allows logout UI changes only because the user explicitly asked for them",
+      "timestamp": "2026-05-13T21:17:49.4169030+01:00"
+    },
+    {
+      "decision": "Use a browser confirmation before deleting saved profile sections",
+      "reason": "The user requested being asked first when trying to remove a section, and the existing remove handler only needs a guard before persisting the filtered sections",
+      "timestamp": "2026-05-13T22:07:18.0402344+01:00"
+    },
+    {
+      "decision": "Replace native section deletion confirmation with a styled in-app alert dialog",
+      "reason": "The user clarified that the confirmation should match the app design instead of using the browser's top-level confirm prompt",
+      "timestamp": "2026-05-13T22:16:40.9153572+01:00"
+    },
+    {
+      "decision": "Use the same styled alert dialog pattern before removing section editor entries",
+      "reason": "The user requested confirmation when deleting something inside a profile section, and the existing draft-entry delete action removed entries immediately",
+      "timestamp": "2026-05-13T22:24:48.0107054+01:00"
+    },
+    {
+      "decision": "Extend the existing profile/CV save flow instead of touching authentication code",
+      "reason": "Codex/security.md forbids login/logout changes, and the current CV parser already saves through Profile.jsx with authenticated API requests",
+      "timestamp": "2026-05-13T23:08:28.0352624+01:00"
+    },
+    {
+      "decision": "Send JSON-LD only for API Platform resource writes in the CV profile save flow",
+      "reason": "Backend logs showed HTTP 415 on POST /api/skills because API Platform accepts application/ld+json while the shared Axios client defaults JSON requests to application/json",
+      "timestamp": "2026-05-14T08:13:13.2651706+01:00"
+    },
+    {
+      "decision": "Diagnose the CV PDF-to-profile HTTP 403 without changing login/logout behavior",
+      "reason": "Codex/security.md forbids authentication changes unless explicitly requested; the current bug should be handled in the CV/profile flow unless evidence shows explicit auth work is required",
+      "timestamp": "2026-05-14T08:27:28.5712032+01:00"
+    },
+    {
+      "decision": "Save parsed CV profile data through ProfileController instead of client-side API Platform resource writes",
+      "reason": "The previous browser-side save created protected resources one by one and could return HTTP 403 for normal profile roles; the profile controller can attach entities to the authenticated user without changing login/logout behavior",
+      "timestamp": "2026-05-14T08:41:16.9392626+01:00"
     }
   ],
   "modified_files": [
     "Codex/memory.json",
+    "Codex/security.md",
     "backend/.env",
     "backend/config/services.yaml",
+    "backend/src/Controller/ProfileController.php",
     "backend/src/Controller/CvParserController.php",
+    "backend/src/Entity/Languages.php",
+    "backend/src/Entity/Projects.php",
+    "backend/src/Repository/LanguagesRepository.php",
+    "backend/src/Repository/ProjectsRepository.php",
     "backend/src/Service/DeepSeekCvParserService.php",
+    "backend/src/Entity/Certificates.php",
+    "backend/src/Entity/Experiences.php",
+    "backend/src/Entity/UserSkills.php",
+    "backend/src/Entity/Users.php",
+    "backend/src/Entity/YouthProfiles.php",
+    "backend/migrations/Version20260513223521.php",
     "frontend/src/components/CvParserModal.jsx",
     "frontend/src/components/CvReviewForm.jsx",
     "frontend/src/components/CvUploader.jsx",
+    "frontend/src/components/ThemeToggle.jsx",
     "frontend/src/context/AuthContext.jsx",
+    "frontend/src/context/ThemeContext.jsx",
+    "frontend/src/context/useTheme.js",
+    "frontend/src/index.css",
     "frontend/src/pages/Profile.jsx",
     "frontend/src/pages/Auth.jsx",
     "frontend/src/services/api.js",
+    "frontend/src/App.jsx",
+    "frontend/src/components/AppNavbar.jsx",
+    "frontend/src/style/AppShell.css",
+    "frontend/src/style/Auth.css",
     "frontend/src/style/CvParser.css"
   ],
   "pending": [
-    "User should refresh the browser so the updated auth code is loaded",
+    "User should refresh the browser so the updated theme controls and colors are loaded",
+    "Future work must respect Codex/security.md authentication boundary rule",
+    "User should refresh the browser so the updated profile layout is loaded",
+    "User should refresh the profile page and test uploading, previewing, and downloading a CV PDF",
+    "User should click the top-right avatar and verify the dropdown shows their name, speciality/job title, View profile, and Logout",
+    "Existing CV sections that only saved a filename must be edited once so the PDF file can be uploaded and linked",
     "User must replace backend/.env OPENROUTER_API_KEY placeholder with a real OpenRouter API key",
     "Backend server must be restarted after changing backend/.env",
-    "Manual end-to-end PDF parsing requires a working OpenRouter API key and an authenticated user session"
+    "Manual end-to-end PDF parsing requires a working OpenRouter API key and an authenticated user session",
+    "User should refresh the profile page and confirm that removing a section opens the styled in-app alert dialog first",
+    "User should refresh the profile page and confirm that deleting entries inside a section asks first",
+    "Full Doctrine schema sync still reports foreign key drift because the local database tables use MyISAM and do not retain foreign key constraints"
   ],
   "errors_encountered": [
     {
@@ -101,7 +214,47 @@
       "error": "Login UI showed 'Invalid email or password' even when the backend login route was healthy",
       "resolution": "Changed request interceptor to skip Authorization on login/register, cleared stale token before login, and made the login form show invalid credentials only for HTTP 401",
       "timestamp": "2026-05-11T23:10:45.2214564+01:00"
+    },
+    {
+      "error": "php bin/console debug:router api_profile_resume prompted for an interactive route selection and aborted",
+      "resolution": "Reran debug:router with the exact api_profile_resume_upload and api_profile_resume_download route names",
+      "timestamp": "2026-05-12T18:43:24.2613033+01:00"
+    },
+    {
+      "error": "CV PDF upload showed 'Unable to upload this CV right now.' because SplFileInfo::getSize() failed after the WAMP temp file was moved",
+      "resolution": "Captured the uploaded file size and original filename before moving the PDF, then reused those values when saving the resume entity",
+      "timestamp": "2026-05-12T22:40:58.7234283+01:00"
+    },
+    {
+      "error": "Initial sandboxed attempts to leave the Vite dev server running in the background were not reachable on port 5173",
+      "resolution": "Reran the background dev-server start with approval and verified http://127.0.0.1:5173/ returned HTTP 200",
+      "timestamp": "2026-05-13T21:17:49.4169030+01:00"
+    },
+    {
+      "error": "The initial remove-section confirmation used the native browser prompt instead of the app's designed alert window",
+      "resolution": "Replaced window.confirm with a centered in-app alert dialog using the existing profile confirmation modal styles",
+      "timestamp": "2026-05-13T22:17:16.4714976+01:00"
+    },
+    {
+      "error": "Frontend build failed because the installed lucide-react package does not export Github or Linkedin brand icons",
+      "resolution": "Kept lucide-react icons and used available BriefcaseBusiness and FolderGit2 symbols for LinkedIn and GitHub links, with Globe for portfolio",
+      "timestamp": "2026-05-13T23:40:18.8625514+01:00"
+    },
+    {
+      "error": "doctrine:schema:validate reported the database schema is not in sync after migration",
+      "resolution": "Dumped the SQL diff and confirmed it is foreign key drift caused by the local MyISAM tables not retaining foreign key constraints; mapping validation still passes",
+      "timestamp": "2026-05-13T23:40:18.8625514+01:00"
+    },
+    {
+      "error": "Saving parsed CV data failed with HTTP 415 on API Platform resource writes such as POST /api/skills",
+      "resolution": "Changed the CV save resource mutations in frontend/src/pages/Profile.jsx to send application/ld+json while leaving custom profile routes and authentication behavior unchanged",
+      "timestamp": "2026-05-14T08:13:13.2651706+01:00"
+    },
+    {
+      "error": "php bin/console doctrine:query:sql was not available in this Symfony install",
+      "resolution": "Used php bin/console doctrine:query:dql to inspect local user roles instead",
+      "timestamp": "2026-05-14T08:45:28.2220951+01:00"
     }
   ],
-  "notes": "Session started by reading Codex/codex.md as requested, then Codex/memory.json/config.json/security.md. The root Memory.json that was accidentally created was removed. Verification passed initially: php -l on new backend files, php bin/console lint:container, npm run lint, and npm run build. Follow-up verification passed after error reporting fix: php -l backend/src/Service/DeepSeekCvParserService.php and php bin/console lint:container. OpenRouter switch verification passed: php -l backend/src/Service/DeepSeekCvParserService.php and php bin/console lint:container. Auth fix verification passed: npm run lint, npm run build, php bin/console lint:container, and backend login/profile smoke test with fixture credentials returned login success and profile HTTP 200. Frontend dev server is reachable at http://localhost:5173 and backend is reachable at http://localhost:8000."
+  "notes": "Session started by reading Codex/codex.md as requested, then Codex/memory.json/config.json/security.md. The root Memory.json that was accidentally created was removed. Verification passed initially: php -l on new backend files, php bin/console lint:container, npm run lint, and npm run build. Follow-up verification passed after error reporting fix: php -l backend/src/Service/DeepSeekCvParserService.php and php bin/console lint:container. OpenRouter switch verification passed: php -l backend/src/Service/DeepSeekCvParserService.php and php bin/console lint:container. Auth fix verification passed: npm run lint, npm run build, php bin/console lint:container, and backend login/profile smoke test with fixture credentials returned login success and profile HTTP 200. Profile layout tweak verification passed: npm run lint and npm run build. On 2026-05-12, user added a security instruction: do not touch login/logout in backend or frontend unless explicitly told to do so. Theme mode implementation passed npm run lint and npm run build. Frontend dev server is reachable at http://localhost:5173 and backend is reachable at http://localhost:8000. Upload your CV now uploads PDF files to backend storage, saves the file URL in the profile section, opens a PDF preview modal from the saved row, and supports downloading. Follow-up bug fix: backend log showed SplFileInfo::getSize() stat failed for C:\\wamp64\\tmp after moving the uploaded PDF; fixed by reading size before move. Latest CV view change: removed the embedded iframe preview modal and changed the saved CV row/open icon to open the saved PDF URL in a new tab for the browser's full PDF viewer; download remains available. Latest cover fix: uploaded cover images now render as a dedicated img layer with themed overlays, and the dark fallback gradient applies only when there is no uploaded cover. Latest nav change: removed the top Profile nav item, added a LinkedIn-style avatar dropdown with name, speciality/job title, View profile, and Logout, and removed the profile-card logout button beside settings. Verification passed: npm run lint and npm run build. Frontend dev server is reachable at http://127.0.0.1:5173/. Latest section removal fix: clicking a saved profile section's trash button opens a centered in-app alert dialog before deleting saved section information; the native browser confirm prompt was removed. Latest entry removal fix: clicking an entry's trash button inside the section editor opens the same styled alert dialog before removing that draft entry. Verification passed: npm run lint and npm run build. Current session implemented the missing CV/profile fields from fix_miss.txt while respecting the authentication boundary. Added DeepSeek extraction for social links, categorized skills, projects, languages, and interests; added backend entities/migration/profile response fields; updated CV review/profile display/save logic. Verification passed: PHP syntax checks, php bin/console lint:container, php bin/console cache:clear, npm run lint, and npm run build. Doctrine mapping validates, but full schema sync remains affected by the local MyISAM foreign-key drift. Latest HTTP 415 fix: backend logs showed the parsed-CV save failed on API Platform resource writes such as POST /api/skills because they received application/json; Profile.jsx now sends application/ld+json for those entity POST/DELETE calls. Verification passed: npm run lint and npm run build. Dev servers were restarted; frontend is reachable at http://localhost:5173 and backend responds at http://localhost:8000 with the expected unauthenticated 401 on /api/profile. Latest HTTP 403 fix: parsed CV saves now use PATCH /api/profile/cv so ProfileController creates user-owned profile entities server-side instead of relying on client-side API Platform resource writes. Verification passed: php -l, debug:router api_profile_cv_update, php bin/console lint:container, php bin/console doctrine:schema:validate --skip-sync, npm run lint, npm run build, php bin/console cache:clear, and a local unauthenticated PATCH smoke test returned 401 instead of 404."
 }

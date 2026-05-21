@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
+    AlertTriangle,
     Award,
     BriefcaseBusiness,
     Camera,
     ChevronDown,
     ChevronUp,
+    Download,
+    ExternalLink,
     FileText,
+    FolderGit2,
+    Globe,
     ImagePlus,
-    LogOut,
     MapPin,
     Pencil,
     Plus,
@@ -48,7 +52,7 @@ const SECTION_CATEGORIES = [
                 actionLabel: 'Add licenses & certifications',
                 icon: Award,
             },
-            { key: 'projects', label: 'Projects', actionLabel: 'Add projects', icon: BriefcaseBusiness },
+            { key: 'projects', label: 'Projects', actionLabel: 'Add projects', icon: FolderGit2 },
             { key: 'courses', label: 'Courses', actionLabel: 'Add courses', icon: FileText },
             { key: 'recommendations', label: 'Recommendations', actionLabel: 'Add recommendations', icon: UserRound },
             { key: 'resume', label: 'Upload your CV', actionLabel: 'Add your CV', icon: Upload },
@@ -65,7 +69,7 @@ const SECTION_CATEGORIES = [
             { key: 'patents', label: 'Patents', actionLabel: 'Add patents', icon: Award },
             { key: 'honors_awards', label: 'Honors & awards', actionLabel: 'Add honors & awards', icon: Award },
             { key: 'test_scores', label: 'Test scores', actionLabel: 'Add test scores', icon: FileText },
-            { key: 'languages', label: 'Languages', actionLabel: 'Add languages', icon: FileText },
+            { key: 'languages', label: 'Languages', actionLabel: 'Add languages', icon: Globe },
         ],
     },
 ];
@@ -94,6 +98,7 @@ const SECTION_FIELDS = {
         { name: 'field', label: 'Field of study', placeholder: 'Computer science, design...' },
         { name: 'start_date', label: 'Start date', type: 'month' },
         { name: 'end_date', label: 'End date', type: 'month' },
+        { name: 'is_current', label: 'I am currently studying here', type: 'checkbox' },
         { name: 'description', label: 'Description', type: 'textarea', placeholder: 'Activities, achievements, thesis...' },
     ],
     experience: [
@@ -116,6 +121,7 @@ const SECTION_FIELDS = {
     ],
     skills: [
         { name: 'name', label: 'Skill', required: true, placeholder: 'React, Laravel, UI design...' },
+        { name: 'category', label: 'Category', placeholder: 'Frameworks, Languages, Tools...' },
         { name: 'level', label: 'Level', placeholder: 'Beginner, intermediate, advanced...' },
     ],
     featured: [
@@ -131,10 +137,11 @@ const SECTION_FIELDS = {
     ],
     projects: [
         { name: 'title', label: 'Project', required: true, placeholder: 'Job matching dashboard' },
-        { name: 'role', label: 'Role', placeholder: 'Designer, developer, team lead...' },
-        { name: 'url', label: 'Project link', type: 'url', placeholder: 'https://...' },
+        { name: 'technologies', label: 'Technologies', type: 'tags', placeholder: 'React, Symfony, MySQL...' },
         { name: 'start_date', label: 'Start date', type: 'month' },
         { name: 'end_date', label: 'End date', type: 'month' },
+        { name: 'is_current', label: 'This project is ongoing', type: 'checkbox' },
+        { name: 'project_url', label: 'Project link', type: 'url', placeholder: 'https://...' },
         { name: 'description', label: 'Description', type: 'textarea', placeholder: 'Problem, approach, impact.' },
     ],
     courses: [
@@ -185,11 +192,18 @@ const SECTION_FIELDS = {
     ],
     languages: [
         { name: 'language', label: 'Language', required: true, placeholder: 'Arabic, French, English...' },
-        { name: 'proficiency', label: 'Proficiency', placeholder: 'Native, fluent, professional...' },
+        {
+            name: 'level',
+            label: 'Level',
+            type: 'select',
+            options: ['Native', 'Professional', 'Fluent', 'Intermediate', 'Basic'],
+        },
     ],
 };
 
 const SINGLE_ENTRY_SECTIONS = new Set(['about', 'resume']);
+const RESUME_FILE_FIELD = '_resumeFile';
+const RESUME_MAX_BYTES = 10 * 1024 * 1024;
 const PROFILE_MEDIA_LIMITS = {
     avatar: 5 * 1024 * 1024,
     cover: 8 * 1024 * 1024,
@@ -250,6 +264,115 @@ function getCoverUrl(user) {
     return user?.youth_profile?.cover_url || user?.company_profile?.cover_url || '';
 }
 
+function resolveExternalUrl(url) {
+    const value = String(url || '').trim();
+
+    if (!value) {
+        return '';
+    }
+
+    return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
+function getSocialLinks(user) {
+    const links = [
+        {
+            key: 'linkedin',
+            label: 'LinkedIn',
+            url: user?.youth_profile?.linkedin_url,
+            Icon: BriefcaseBusiness,
+        },
+        {
+            key: 'github',
+            label: 'GitHub',
+            url: user?.youth_profile?.github_url,
+            Icon: FolderGit2,
+        },
+        {
+            key: 'portfolio',
+            label: 'Portfolio',
+            url: user?.youth_profile?.portfolio_url,
+            Icon: Globe,
+        },
+    ];
+
+    return links
+        .map((link) => ({ ...link, url: resolveExternalUrl(link.url) }))
+        .filter((link) => link.url);
+}
+
+function resolveFileUrl(fileUrl) {
+    const normalizedUrl = String(fileUrl || '').trim().replace(/\\/g, '/');
+
+    if (!normalizedUrl) {
+        return '';
+    }
+
+    if (/^(https?:|data:|blob:)/i.test(normalizedUrl)) {
+        return normalizedUrl;
+    }
+
+    try {
+        const baseUrl = api.defaults.baseURL || window.location.origin;
+        return new URL(
+            normalizedUrl.startsWith('/') ? normalizedUrl : `/${normalizedUrl}`,
+            baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`
+        ).href;
+    } catch {
+        return normalizedUrl;
+    }
+}
+
+function getResumeFileName(entry) {
+    return String(entry?.file_name || entry?.original_filename || 'CV.pdf').trim() || 'CV.pdf';
+}
+
+function getResumeFileUrl(entry) {
+    return resolveFileUrl(entry?.file_url || '');
+}
+
+function isStoredResumeUrl(fileUrl) {
+    const resolvedUrl = resolveFileUrl(fileUrl);
+
+    if (!resolvedUrl) {
+        return false;
+    }
+
+    try {
+        return new URL(resolvedUrl).pathname.startsWith('/uploads/resumes/');
+    } catch {
+        return false;
+    }
+}
+
+function sanitizeDownloadName(fileName) {
+    return getResumeFileName({ file_name: fileName }).replace(/[\\/:*?"<>|]+/g, '_');
+}
+
+function triggerBlobDownload(blob, fileName) {
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = objectUrl;
+    link.download = sanitizeDownloadName(fileName);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+}
+
+function triggerUrlDownload(fileUrl, fileName) {
+    const link = document.createElement('a');
+
+    link.href = fileUrl;
+    link.download = sanitizeDownloadName(fileName);
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+}
+
 function getProfileDraft(user) {
     return {
         first_name: user?.youth_profile?.first_name || '',
@@ -257,6 +380,9 @@ function getProfileDraft(user) {
         title: user?.youth_profile?.title || '',
         state: user?.youth_profile?.state || '',
         city: user?.youth_profile?.city || '',
+        linkedin_url: user?.youth_profile?.linkedin_url || '',
+        github_url: user?.youth_profile?.github_url || '',
+        portfolio_url: user?.youth_profile?.portfolio_url || '',
     };
 }
 
@@ -277,10 +403,25 @@ function createEmptyEntry(sectionKey) {
     return (SECTION_FIELDS[sectionKey] || []).reduce(
         (entry, field) => ({
             ...entry,
-            [field.name]: field.type === 'checkbox' ? false : '',
+            [field.name]: field.type === 'checkbox'
+                ? false
+                : field.type === 'tags'
+                    ? []
+                    : field.type === 'select'
+                        ? field.options?.[0] || ''
+                        : '',
         }),
         { id: createSectionId() }
     );
+}
+
+function normalizeTagList(value) {
+    const items = Array.isArray(value) ? value : String(value || '').split(',');
+
+    return items
+        .map((item) => String(item || '').trim())
+        .filter(Boolean)
+        .filter((item, index, list) => list.indexOf(item) === index);
 }
 
 function normalizeProfileSections(sections) {
@@ -292,7 +433,33 @@ function normalizeProfileSections(sections) {
         .filter((section) => section && SECTION_DEFINITIONS[section.key])
         .map((section) => ({
             key: section.key,
-            entries: Array.isArray(section.entries) ? section.entries : [],
+            entries: Array.isArray(section.entries)
+                ? section.entries.map((entry) => {
+                    if (section.key === 'projects') {
+                        return {
+                            ...entry,
+                            technologies: normalizeTagList(entry.technologies),
+                            project_url: entry.project_url || entry.url || '',
+                        };
+                    }
+
+                    if (section.key === 'languages') {
+                        return {
+                            ...entry,
+                            level: entry.level || entry.proficiency || '',
+                        };
+                    }
+
+                    if (section.key === 'skills') {
+                        return {
+                            ...entry,
+                            category: entry.category || 'Skills',
+                        };
+                    }
+
+                    return entry;
+                })
+                : [],
             updated_at: section.updated_at || '',
         }));
 }
@@ -421,7 +588,7 @@ function getEntrySubtitle(sectionKey, entry) {
         education: [entry.degree, entry.field],
         experience: [entry.company_name],
         certificates: [entry.issuer],
-        projects: [entry.role],
+        projects: [normalizeTagList(entry.technologies).join(', ')],
         courses: [entry.provider],
         recommendations: [entry.relationship],
         volunteer: [entry.role],
@@ -429,7 +596,7 @@ function getEntrySubtitle(sectionKey, entry) {
         patents: [entry.patent_office],
         honors_awards: [entry.issuer],
         test_scores: [entry.score],
-        languages: [entry.proficiency],
+        languages: [entry.level || entry.proficiency],
         resume: [entry.file_url],
     };
 
@@ -480,6 +647,14 @@ function hasEntryContent(sectionKey, entry) {
             return Boolean(entry[field.name]);
         }
 
+        if (field.type === 'tags') {
+            return normalizeTagList(entry[field.name]).length > 0;
+        }
+
+        if (field.type === 'select') {
+            return false;
+        }
+
         return String(entry[field.name] || '').trim() !== '';
     });
 }
@@ -499,6 +674,8 @@ function cleanEntry(sectionKey, entry) {
             [field.name]:
                 field.type === 'checkbox'
                     ? Boolean(entry[field.name])
+                    : field.type === 'tags'
+                        ? normalizeTagList(entry[field.name])
                     : String(entry[field.name] || '').trim(),
         }),
         { id: entry.id || createSectionId() }
@@ -516,6 +693,7 @@ function getLegacyEntries(sectionKey, user) {
             ...createEmptyEntry(sectionKey),
             id: skill.id || createSectionId(),
             name: skill.name || '',
+            category: skill.category || 'Skills',
             level: skill.level || '',
         }));
     }
@@ -541,6 +719,29 @@ function getLegacyEntries(sectionKey, user) {
             end_date: experience.end_date ? experience.end_date.slice(0, 7) : '',
             is_current: Boolean(experience.is_current),
             description: experience.description || '',
+        }));
+    }
+
+    if (sectionKey === 'projects') {
+        return (Array.isArray(user?.projects) ? user.projects : []).map((project) => ({
+            ...createEmptyEntry(sectionKey),
+            id: project.id || createSectionId(),
+            title: project.title || '',
+            description: project.description || '',
+            technologies: normalizeTagList(project.technologies),
+            start_date: project.start_date ? project.start_date.slice(0, 7) : '',
+            end_date: project.end_date ? project.end_date.slice(0, 7) : '',
+            is_current: Boolean(project.is_current),
+            project_url: project.project_url || '',
+        }));
+    }
+
+    if (sectionKey === 'languages') {
+        return (Array.isArray(user?.languages) ? user.languages : []).map((language) => ({
+            ...createEmptyEntry(sectionKey),
+            id: language.id || createSectionId(),
+            language: language.language || '',
+            level: language.level || language.proficiency || '',
         }));
     }
 
@@ -595,7 +796,183 @@ function renderApplications(applications) {
     );
 }
 
-function renderSectionContent(section, applications) {
+function renderResumeSection(entries, onViewResume, onDownloadResume, fallbackResume) {
+    return (
+        <div className="profile-list profile-resume-list">
+            {entries.map((entry) => {
+                const canUseFallback = fallbackResume?.file_url &&
+                    (!entry.file_name || fallbackResume.file_name === entry.file_name);
+                const resumeEntry = {
+                    ...entry,
+                    file_name: entry.file_name || fallbackResume?.file_name || '',
+                    file_url: entry.file_url || (canUseFallback ? fallbackResume.file_url : ''),
+                };
+                const fileName = getResumeFileName(resumeEntry);
+                const fileUrl = getResumeFileUrl(resumeEntry);
+                const description = getEntryDescription('resume', resumeEntry);
+                const canOpen = Boolean(fileUrl);
+
+                const handleKeyDown = (event) => {
+                    if (!canOpen || !['Enter', ' '].includes(event.key)) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    onViewResume(resumeEntry);
+                };
+
+                return (
+                    <div
+                        className={`profile-list-item profile-list-item--experience profile-resume-item${canOpen ? ' profile-resume-item--clickable' : ''}`}
+                        key={entry.id || fileName}
+                        role={canOpen ? 'button' : undefined}
+                        tabIndex={canOpen ? 0 : undefined}
+                        onClick={canOpen ? () => onViewResume(resumeEntry) : undefined}
+                        onKeyDown={handleKeyDown}
+                    >
+                        <span className="profile-list-item__icon profile-resume-item__icon">
+                            {fileName?.charAt(0)?.toUpperCase() || 'C'}
+                        </span>
+
+                        <div className="profile-list-item__body">
+                            <strong>{fileName}</strong>
+                            {canOpen ? <span>Open full PDF in a new tab</span> : <span>File link not attached</span>}
+                            {description ? <p>{description}</p> : null}
+                        </div>
+
+                        {canOpen ? (
+                            <div className="profile-resume-item__actions" onClick={(event) => event.stopPropagation()}>
+                                <button
+                                    type="button"
+                                    className="profile-resume-item__action"
+                                    aria-label={`Open ${fileName} in a new tab`}
+                                    title="Open PDF"
+                                    onClick={() => onViewResume(resumeEntry)}
+                                >
+                                    <ExternalLink size={16} />
+                                </button>
+                                <button
+                                    type="button"
+                                    className="profile-resume-item__action"
+                                    aria-label={`Download ${fileName}`}
+                                    title="Download PDF"
+                                    onClick={() => onDownloadResume(resumeEntry)}
+                                >
+                                    <Download size={16} />
+                                </button>
+                            </div>
+                        ) : null}
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+function groupSkillsByCategory(entries) {
+    return entries.reduce((groups, skill) => {
+        const category = String(skill.category || 'Skills').trim() || 'Skills';
+        const existingGroup = groups.find((group) => group.category === category);
+        const nextSkill = {
+            id: skill.id || `${category}-${skill.name}`,
+            name: skill.name || '',
+            level: skill.level || '',
+        };
+
+        if (!nextSkill.name) {
+            return groups;
+        }
+
+        if (existingGroup) {
+            existingGroup.skills.push(nextSkill);
+            return groups;
+        }
+
+        return [...groups, { category, skills: [nextSkill] }];
+    }, []);
+}
+
+function getLanguageLevelClass(level) {
+    const normalizedLevel = String(level || '').toLowerCase();
+
+    if (normalizedLevel === 'native') {
+        return 'is-native';
+    }
+
+    if (normalizedLevel === 'professional' || normalizedLevel === 'fluent') {
+        return 'is-strong';
+    }
+
+    return 'is-muted';
+}
+
+function renderProjectsSection(entries) {
+    return (
+        <div className="profile-list profile-project-list">
+            {entries.map((entry) => {
+                const technologies = normalizeTagList(entry.technologies);
+                const dateRange = formatDateRange(entry.start_date, entry.end_date, entry.is_current);
+                const projectUrl = resolveExternalUrl(entry.project_url || entry.url);
+
+                return (
+                    <div className="profile-project-item" key={entry.id || entry.title}>
+                        <div className="profile-project-item__body">
+                            <div className="profile-project-item__title-row">
+                                <strong>{entry.title || 'Project'}</strong>
+                                {projectUrl ? (
+                                    <a
+                                        className="profile-project-item__link"
+                                        href={projectUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        aria-label={`Open ${entry.title || 'project'} link`}
+                                    >
+                                        <ExternalLink size={16} />
+                                    </a>
+                                ) : null}
+                            </div>
+
+                            {dateRange ? <span className="profile-list-item__meta">{dateRange}</span> : null}
+
+                            {technologies.length ? (
+                                <div className="profile-project-tech-list">
+                                    {technologies.map((technology) => (
+                                        <span className="profile-project-tech" key={technology}>
+                                            {technology}
+                                        </span>
+                                    ))}
+                                </div>
+                            ) : null}
+
+                            {entry.description ? <p>{entry.description}</p> : null}
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+function renderLanguagesSection(entries) {
+    return (
+        <div className="profile-language-list">
+            {entries.map((entry) => {
+                const level = entry.level || entry.proficiency || 'Intermediate';
+
+                return (
+                    <div className="profile-language-item" key={entry.id || entry.language}>
+                        <strong>{entry.language || 'Language'}</strong>
+                        <span className={`profile-language-badge ${getLanguageLevelClass(level)}`}>
+                            {level}
+                        </span>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+function renderSectionContent(section, applications, resumeActions) {
     const entries = section.entries || [];
 
     if (section.key === 'about') {
@@ -603,20 +980,46 @@ function renderSectionContent(section, applications) {
     }
 
     if (section.key === 'skills') {
+        const skillGroups = groupSkillsByCategory(entries);
+
         return (
-            <div className="profile-skill-list">
-                {entries.map((skill) => (
-                    <span className="profile-skill-chip" key={skill.id || skill.name}>
-                        {skill.name}
-                        {skill.level ? <small>{skill.level}</small> : null}
-                    </span>
+            <div className="profile-skill-groups">
+                {skillGroups.map((group) => (
+                    <div className="profile-skill-group" key={group.category}>
+                        <small className="profile-skill-group__label">{group.category}</small>
+                        <div className="profile-skill-list">
+                            {group.skills.map((skill) => (
+                                <span className="profile-skill-chip" key={skill.id || skill.name}>
+                                    {skill.name}
+                                    {skill.level ? <small>{skill.level}</small> : null}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
                 ))}
             </div>
         );
     }
 
+    if (section.key === 'projects') {
+        return renderProjectsSection(entries);
+    }
+
+    if (section.key === 'languages') {
+        return renderLanguagesSection(entries);
+    }
+
     if (section.key === 'applications') {
         return renderApplications(applications);
+    }
+
+    if (section.key === 'resume') {
+        return renderResumeSection(
+            entries,
+            resumeActions.onViewResume,
+            resumeActions.onDownloadResume,
+            resumeActions.fallbackResume
+        );
     }
 
     return (
@@ -647,7 +1050,15 @@ function renderSectionContent(section, applications) {
     );
 }
 
-const CV_PROFILE_SECTION_KEYS = new Set(['about', 'skills', 'experience', 'certificates', 'education']);
+const CV_PROFILE_SECTION_KEYS = new Set([
+    'about',
+    'skills',
+    'experience',
+    'projects',
+    'certificates',
+    'education',
+    'languages',
+]);
 
 function getCvText(value) {
     if (typeof value === 'number') {
@@ -655,11 +1066,6 @@ function getCvText(value) {
     }
 
     return typeof value === 'string' ? value.trim() : '';
-}
-
-function getCvOptionalText(value) {
-    const text = getCvText(value);
-    return text || null;
 }
 
 function getCvArray(value) {
@@ -693,14 +1099,25 @@ function buildCvProfileSections(existingSections, cvData) {
         ], timestamp));
     }
 
-    const skills = getCvArray(cvData?.skills)
-        .map((skill) => getCvText(typeof skill === 'string' ? skill : skill?.name))
-        .filter(Boolean)
-        .map((skill) => ({
-            id: createSectionId(),
-            name: skill,
-            level: '',
-        }));
+    const skillCategories = getCvArray(cvData?.skill_categories);
+    const skills = (skillCategories.length
+        ? skillCategories.flatMap((category) =>
+            getCvArray(category?.skills)
+                .map((skill) => ({
+                    id: createSectionId(),
+                    name: getCvText(typeof skill === 'string' ? skill : skill?.name),
+                    category: getCvText(category?.category) || 'Skills',
+                    level: '',
+                }))
+        )
+        : getCvArray(cvData?.skills)
+            .map((skill) => ({
+                id: createSectionId(),
+                name: getCvText(typeof skill === 'string' ? skill : skill?.name),
+                category: 'Skills',
+                level: '',
+            })))
+        .filter((skill) => skill.name);
 
     if (skills.length) {
         nextSections.push(createCvProfileSection('skills', skills, timestamp));
@@ -722,13 +1139,30 @@ function buildCvProfileSections(existingSections, cvData) {
         nextSections.push(createCvProfileSection('experience', experiences, timestamp));
     }
 
+    const projects = getCvArray(cvData?.projects)
+        .map((project) => ({
+            id: createSectionId(),
+            title: getCvText(project?.title),
+            description: getCvText(project?.description),
+            technologies: normalizeTagList(project?.technologies),
+            start_date: toProfileMonth(project?.start_date),
+            end_date: toProfileMonth(project?.end_date),
+            is_current: Boolean(project?.is_current),
+            project_url: getCvText(project?.project_url || project?.url),
+        }))
+        .filter((project) => project.title);
+
+    if (projects.length) {
+        nextSections.push(createCvProfileSection('projects', projects, timestamp));
+    }
+
     const certificates = getCvArray(cvData?.certificates)
         .map((certificate) => ({
             id: createSectionId(),
             title: getCvText(certificate?.title),
             issuer: getCvText(certificate?.issuer),
             issued_at: toProfileMonth(certificate?.issued_at),
-            credential_url: '',
+            credential_url: getCvText(certificate?.credential_url),
         }))
         .filter((certificate) => certificate.title && certificate.issuer);
 
@@ -744,7 +1178,8 @@ function buildCvProfileSections(existingSections, cvData) {
             field: getCvText(educationEntry?.field),
             start_date: toProfileMonth(educationEntry?.start_date),
             end_date: toProfileMonth(educationEntry?.end_date),
-            description: '',
+            is_current: Boolean(educationEntry?.is_current),
+            description: getCvText(educationEntry?.description),
         }))
         .filter((educationEntry) => educationEntry.school);
 
@@ -752,17 +1187,30 @@ function buildCvProfileSections(existingSections, cvData) {
         nextSections.push(createCvProfileSection('education', education, timestamp));
     }
 
+    const languages = getCvArray(cvData?.languages)
+        .map((language) => ({
+            id: createSectionId(),
+            language: getCvText(language?.language),
+            level: getCvText(language?.level || language?.proficiency) || 'Intermediate',
+        }))
+        .filter((language) => language.language);
+
+    if (languages.length) {
+        nextSections.push(createCvProfileSection('languages', languages, timestamp));
+    }
+
     return nextSections;
 }
 
 export default function Profile() {
-    const { user, logout, setUser } = useAuth();
+    const { user, setUser } = useAuth();
     const [isEditOpen, setIsEditOpen] = useState(false);
     const [isCvParserOpen, setIsCvParserOpen] = useState(false);
     const [isAddSectionsOpen, setIsAddSectionsOpen] = useState(false);
-    const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
     const [profileDraft, setProfileDraft] = useState(() => getProfileDraft(user));
     const [sectionDraft, setSectionDraft] = useState(null);
+    const [sectionToRemove, setSectionToRemove] = useState(null);
+    const [entryToRemoveIndex, setEntryToRemoveIndex] = useState(null);
     const [expandedCategory, setExpandedCategory] = useState('core');
     const [isSavingProfile, setIsSavingProfile] = useState(false);
     const [isSavingSections, setIsSavingSections] = useState(false);
@@ -779,6 +1227,7 @@ export default function Profile() {
     const location = getLocation(user);
     const avatarUrl = getAvatarUrl(user);
     const coverUrl = getCoverUrl(user);
+    const socialLinks = getSocialLinks(user);
     const activeMediaUrl = mediaDialog === 'cover' ? coverUrl : avatarUrl;
     const activeMediaLabel = PROFILE_MEDIA_LABELS[mediaDialog] || 'Profile image';
     const stateOptions = Object.keys(tunisia);
@@ -788,6 +1237,8 @@ export default function Profile() {
         .sort((left, right) => new Date(right.applied_at || 0) - new Date(left.applied_at || 0))
         .slice(0, 4);
     const savedSectionKeys = new Set(profileSections.map((section) => section.key));
+    const sectionToRemoveLabel = SECTION_DEFINITIONS[sectionToRemove]?.label || 'this section';
+    const entryToRemoveLabel = SECTION_DEFINITIONS[sectionDraft?.key]?.label || 'section';
 
     useEffect(() => () => {
         if (mediaPreviewUrl) {
@@ -940,12 +1391,14 @@ export default function Profile() {
             key: sectionKey,
             entries: SINGLE_ENTRY_SECTIONS.has(sectionKey) ? [initialEntries[0] || createEmptyEntry(sectionKey)] : initialEntries,
         });
+        setEntryToRemoveIndex(null);
         setSectionError('');
         setIsAddSectionsOpen(false);
     };
 
     const handleCloseSectionEditor = () => {
         setSectionDraft(null);
+        setEntryToRemoveIndex(null);
         setSectionError('');
     };
 
@@ -963,6 +1416,37 @@ export default function Profile() {
         }));
     };
 
+    const handleSectionFileChange = (entryIndex, file) => {
+        if (!file) {
+            return;
+        }
+
+        if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+            setSectionError('Only PDF CV files can be uploaded.');
+            return;
+        }
+
+        if (file.size > RESUME_MAX_BYTES) {
+            setSectionError('CV files must be 10 MB or smaller.');
+            return;
+        }
+
+        setSectionDraft((currentDraft) => ({
+            ...currentDraft,
+            entries: currentDraft.entries.map((entry, index) =>
+                index === entryIndex
+                    ? {
+                        ...entry,
+                        file_name: file.name,
+                        file_url: '',
+                        [RESUME_FILE_FIELD]: file,
+                    }
+                    : entry
+            ),
+        }));
+        setSectionError('');
+    };
+
     const handleAddDraftEntry = () => {
         setSectionDraft((currentDraft) => ({
             ...currentDraft,
@@ -970,15 +1454,34 @@ export default function Profile() {
         }));
     };
 
-    const handleRemoveDraftEntry = (entryIndex) => {
+    const handleRequestRemoveDraftEntry = (entryIndex) => {
+        setEntryToRemoveIndex(entryIndex);
+        setSectionError('');
+    };
+
+    const handleCancelRemoveDraftEntry = () => {
+        setEntryToRemoveIndex(null);
+    };
+
+    const handleConfirmRemoveDraftEntry = () => {
+        if (entryToRemoveIndex === null) {
+            return;
+        }
+
         setSectionDraft((currentDraft) => {
-            const nextEntries = currentDraft.entries.filter((_, index) => index !== entryIndex);
+            if (!currentDraft || !currentDraft.entries[entryToRemoveIndex]) {
+                return currentDraft;
+            }
+
+            const nextEntries = currentDraft.entries.filter((_, index) => index !== entryToRemoveIndex);
 
             return {
                 ...currentDraft,
                 entries: nextEntries.length ? nextEntries : [createEmptyEntry(currentDraft.key)],
             };
         });
+
+        setEntryToRemoveIndex(null);
     };
 
     const persistProfileSections = async (sections) => {
@@ -989,12 +1492,35 @@ export default function Profile() {
             await refreshProfile();
             setSectionDraft(null);
             setSectionError('');
+            return true;
         } catch (error) {
             setSectionError(error.response?.data?.message || 'Unable to save this section right now.');
+            return false;
         } finally {
             setIsSavingSections(false);
         }
     };
+
+    const uploadResumeEntries = async (entries) => Promise.all(entries.map(async (entry) => {
+        const file = entry[RESUME_FILE_FIELD];
+
+        if (!file) {
+            return entry;
+        }
+
+        const formData = new FormData();
+        formData.append('resume', file);
+
+        const response = await api.post('/api/profile/resume', formData);
+        const resume = response.data?.resume || {};
+
+        return {
+            ...entry,
+            file_name: resume.original_filename || file.name,
+            file_url: resume.file_url || '',
+            [RESUME_FILE_FIELD]: undefined,
+        };
+    }));
 
     const handleSaveSection = async () => {
         if (!sectionDraft) {
@@ -1016,7 +1542,22 @@ export default function Profile() {
             return;
         }
 
-        const cleanedEntries = sectionDraft.entries.map((entry) => cleanEntry(sectionDraft.key, entry));
+        let entriesForSave = sectionDraft.entries;
+
+        if (sectionDraft.key === 'resume' && entriesForSave.some((entry) => entry[RESUME_FILE_FIELD])) {
+            setIsSavingSections(true);
+            setSectionError('');
+
+            try {
+                entriesForSave = await uploadResumeEntries(entriesForSave);
+            } catch (error) {
+                setSectionError(error.response?.data?.message || 'Unable to upload this CV right now.');
+                setIsSavingSections(false);
+                return;
+            }
+        }
+
+        const cleanedEntries = entriesForSave.map((entry) => cleanEntry(sectionDraft.key, entry));
         const touchedEntries = cleanedEntries.filter((entry) => hasEntryContent(sectionDraft.key, entry));
 
         if (!touchedEntries.length) {
@@ -1041,17 +1582,90 @@ export default function Profile() {
         await persistProfileSections(nextSections);
     };
 
-    const handleRemoveSection = async (sectionKey) => {
-        const nextSections = profileSections.filter((section) => section.key !== sectionKey);
-        await persistProfileSections(nextSections);
+    const handleRequestRemoveSection = (sectionKey) => {
+        if (isSavingSections) {
+            return;
+        }
+
+        setSectionError('');
+        setSectionToRemove(sectionKey);
     };
 
-    const handleOpenLogoutConfirm = () => {
-        setIsLogoutConfirmOpen(true);
+    const handleCancelRemoveSection = () => {
+        if (isSavingSections) {
+            return;
+        }
+
+        setSectionToRemove(null);
+        setSectionError('');
     };
 
-    const handleCloseLogoutConfirm = () => {
-        setIsLogoutConfirmOpen(false);
+    const handleConfirmRemoveSection = async () => {
+        if (!sectionToRemove) {
+            return;
+        }
+
+        const nextSections = profileSections.filter((section) => section.key !== sectionToRemove);
+        const didRemove = await persistProfileSections(nextSections);
+
+        if (didRemove) {
+            setSectionToRemove(null);
+        }
+    };
+
+    const getResumeResource = (entry) => {
+        const fileName = getResumeFileName(entry);
+        const fileUrl = getResumeFileUrl(entry);
+
+        return {
+            fileName,
+            fileUrl,
+            isStoredFile: isStoredResumeUrl(entry?.file_url),
+        };
+    };
+
+    const fetchStoredResumeBlob = async () => {
+        const response = await api.get('/api/profile/resume/download', {
+            responseType: 'blob',
+        });
+
+        return response.data instanceof Blob
+            ? response.data
+            : new Blob([response.data], { type: 'application/pdf' });
+    };
+
+    const handleOpenResume = (entry) => {
+        const resource = getResumeResource(entry);
+
+        if (!resource.fileUrl) {
+            return;
+        }
+
+        const openedWindow = window.open(resource.fileUrl, '_blank', 'noopener,noreferrer');
+
+        if (openedWindow) {
+            openedWindow.opener = null;
+        }
+    };
+
+    const handleDownloadResume = async (entry) => {
+        const resource = getResumeResource(entry);
+
+        if (!resource.fileUrl) {
+            return;
+        }
+
+        if (resource.isStoredFile) {
+            try {
+                const blob = await fetchStoredResumeBlob();
+                triggerBlobDownload(blob, resource.fileName);
+                return;
+            } catch {
+                // Fall back to the public URL below if the authenticated blob download fails.
+            }
+        }
+
+        triggerUrlDownload(resource.fileUrl, resource.fileName);
     };
 
     const handleSaveProfile = async () => {
@@ -1076,6 +1690,9 @@ export default function Profile() {
                 title: normalizeOptionalField(profileDraft.title),
                 state: selectedState || null,
                 city: selectedState && selectedCity ? selectedCity : null,
+                linkedin_url: normalizeOptionalField(profileDraft.linkedin_url),
+                github_url: normalizeOptionalField(profileDraft.github_url),
+                portfolio_url: normalizeOptionalField(profileDraft.portfolio_url),
             });
 
             await refreshProfile();
@@ -1094,18 +1711,16 @@ export default function Profile() {
             'Member';
         const selectedRegion = getCvText(cvData?.region);
         const selectedCity = getCvText(cvData?.city);
-
-        await api.patch('/api/profile', {
+        const normalizedCvData = {
+            ...(cvData || {}),
             first_name: firstName,
-            last_name: getCvOptionalText(cvData?.last_name),
-            title: getCvOptionalText(cvData?.title),
-            about_me: getCvOptionalText(cvData?.about_me),
-            state: selectedRegion || null,
+            region: selectedRegion || null,
             city: selectedRegion && selectedCity ? selectedCity : null,
-        });
+        };
 
-        await api.patch('/api/profile/sections', {
-            sections: buildCvProfileSections(profileSections, cvData),
+        await api.patch('/api/profile/cv', {
+            cv_data: normalizedCvData,
+            sections: buildCvProfileSections(profileSections, normalizedCvData),
         });
 
         await refreshProfile();
@@ -1116,10 +1731,14 @@ export default function Profile() {
         <>
             <section className="profile-page">
                 <article className="profile-overview-card">
-                    <div
-                        className={`profile-overview-card__cover${coverUrl ? ' has-image' : ''}`}
-                        style={coverUrl ? { backgroundImage: `linear-gradient(90deg, rgba(18, 34, 65, 0.12), rgba(18, 34, 65, 0.02)), url(${coverUrl})` } : undefined}
-                    >
+                    <div className={`profile-overview-card__cover${coverUrl ? ' has-image' : ''}`}>
+                        {coverUrl ? (
+                            <img
+                                src={coverUrl}
+                                alt=""
+                                className="profile-overview-card__cover-image"
+                            />
+                        ) : null}
                         <button
                             type="button"
                             className="profile-cover-action"
@@ -1158,28 +1777,27 @@ export default function Profile() {
                                         <MapPin size={14} />
                                         <span>{location || 'Add your city and state'}</span>
                                     </div>
+
+                                    {socialLinks.length ? (
+                                        <div className="profile-overview-card__socials">
+                                            {socialLinks.map(({ key, label, url, Icon }) => (
+                                                <a
+                                                    className="profile-overview-card__social-link"
+                                                    href={url}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    key={key}
+                                                >
+                                                    <Icon size={15} />
+                                                    <span>{label}</span>
+                                                </a>
+                                            ))}
+                                        </div>
+                                    ) : null}
                                 </div>
                             </div>
 
                             <div className="profile-overview-card__actions">
-                                <button
-                                    type="button"
-                                    className="profile-primary-action profile-primary-action--light"
-                                    onClick={() => setIsCvParserOpen(true)}
-                                >
-                                    <FileText size={17} />
-                                    <span>Fill profile from CV</span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className="profile-primary-action"
-                                    onClick={() => setIsAddSectionsOpen(true)}
-                                >
-                                    <Plus size={17} />
-                                    <span>Add profile section</span>
-                                </button>
-
                                 <button
                                     type="button"
                                     className="profile-icon-button"
@@ -1189,14 +1807,6 @@ export default function Profile() {
                                     <Settings size={18} />
                                 </button>
 
-                                <button
-                                    type="button"
-                                    className="profile-logout-button"
-                                    onClick={handleOpenLogoutConfirm}
-                                >
-                                    <LogOut size={16} />
-                                    <span>Logout</span>
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -1206,6 +1816,26 @@ export default function Profile() {
                     <div>
                         <h2>Profile sections</h2>
                         <p>Only saved sections with information appear here.</p>
+                    </div>
+
+                    <div className="profile-section-toolbar__actions">
+                        <button
+                            type="button"
+                            className="profile-primary-action profile-primary-action--light"
+                            onClick={() => setIsCvParserOpen(true)}
+                        >
+                            <FileText size={17} />
+                            <span>Fill profile from CV</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className="profile-primary-action"
+                            onClick={() => setIsAddSectionsOpen(true)}
+                        >
+                            <Plus size={17} />
+                            <span>Add profile section</span>
+                        </button>
                     </div>
                 </div>
 
@@ -1237,7 +1867,7 @@ export default function Profile() {
                                                 type="button"
                                                 className="profile-card__ghost-action profile-card__ghost-action--danger"
                                                 aria-label={`Remove ${definition?.label || 'section'}`}
-                                                onClick={() => handleRemoveSection(section.key)}
+                                                onClick={() => handleRequestRemoveSection(section.key)}
                                                 disabled={isSavingSections}
                                             >
                                                 <Trash2 size={16} />
@@ -1245,7 +1875,14 @@ export default function Profile() {
                                         </div>
                                     </div>
 
-                                    {renderSectionContent(section, applications)}
+                                    {renderSectionContent(section, applications, {
+                                        onViewResume: handleOpenResume,
+                                        onDownloadResume: handleDownloadResume,
+                                        fallbackResume: user?.resume ? {
+                                            file_name: user.resume.original_filename,
+                                            file_url: user.resume.file_url,
+                                        } : null,
+                                    })}
                                 </article>
                             );
                         })}
@@ -1265,6 +1902,56 @@ export default function Profile() {
                     onClose={() => setIsCvParserOpen(false)}
                     onSave={handleSaveCvProfile}
                 />
+            ) : null}
+
+            {sectionToRemove ? (
+                <div className="profile-modal-backdrop" onClick={handleCancelRemoveSection}>
+                    <div
+                        className="profile-confirm-modal"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="remove-section-title"
+                        aria-describedby="remove-section-copy"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="profile-confirm-modal__header">
+                            <div className="profile-confirm-modal__icon" aria-hidden="true">
+                                <AlertTriangle size={22} />
+                            </div>
+                            <h2 id="remove-section-title" className="profile-confirm-modal__title">
+                                Remove {sectionToRemoveLabel}?
+                            </h2>
+                            <p id="remove-section-copy" className="profile-confirm-modal__copy">
+                                This will delete the saved information in this section. You can add it again later.
+                            </p>
+                        </div>
+
+                        {sectionError ? (
+                            <div className="profile-modal__error profile-confirm-modal__error">
+                                {sectionError}
+                            </div>
+                        ) : null}
+
+                        <div className="profile-confirm-modal__actions">
+                            <button
+                                type="button"
+                                className="profile-modal__button profile-modal__button--secondary"
+                                onClick={handleCancelRemoveSection}
+                                disabled={isSavingSections}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="profile-modal__button profile-modal__button--danger"
+                                onClick={handleConfirmRemoveSection}
+                                disabled={isSavingSections}
+                            >
+                                {isSavingSections ? 'Removing...' : 'Remove section'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             ) : null}
 
             {mediaDialog ? (
@@ -1508,7 +2195,7 @@ export default function Profile() {
                                                     type="button"
                                                     className="profile-card__ghost-action profile-card__ghost-action--danger"
                                                     aria-label="Remove entry"
-                                                    onClick={() => handleRemoveDraftEntry(entryIndex)}
+                                                    onClick={() => handleRequestRemoveDraftEntry(entryIndex)}
                                                 >
                                                     <Trash2 size={16} />
                                                 </button>
@@ -1560,6 +2247,57 @@ export default function Profile() {
                                                     );
                                                 }
 
+                                                if (field.type === 'select') {
+                                                    return (
+                                                        <label className="profile-field" key={field.name}>
+                                                            <span className="profile-field__label">
+                                                                {field.label}
+                                                                {field.required ? ' *' : ''}
+                                                            </span>
+                                                            <select
+                                                                className="profile-field__input"
+                                                                value={entry[field.name] || ''}
+                                                                onChange={(event) =>
+                                                                    handleSectionFieldChange(
+                                                                        entryIndex,
+                                                                        field.name,
+                                                                        event.target.value
+                                                                    )
+                                                                }
+                                                            >
+                                                                {(field.options || []).map((option) => (
+                                                                    <option key={option} value={option}>
+                                                                        {option}
+                                                                    </option>
+                                                                ))}
+                                                            </select>
+                                                        </label>
+                                                    );
+                                                }
+
+                                                if (field.type === 'tags') {
+                                                    return (
+                                                        <label className="profile-field profile-field--wide" key={field.name}>
+                                                            <span className="profile-field__label">{field.label}</span>
+                                                            <input
+                                                                type="text"
+                                                                className="profile-field__input"
+                                                                value={Array.isArray(entry[field.name])
+                                                                    ? entry[field.name].join(', ')
+                                                                    : entry[field.name] || ''}
+                                                                onChange={(event) =>
+                                                                    handleSectionFieldChange(
+                                                                        entryIndex,
+                                                                        field.name,
+                                                                        event.target.value
+                                                                    )
+                                                                }
+                                                                placeholder={field.placeholder}
+                                                            />
+                                                        </label>
+                                                    );
+                                                }
+
                                                 if (field.type === 'file') {
                                                     return (
                                                         <label className="profile-field" key={field.name}>
@@ -1570,14 +2308,10 @@ export default function Profile() {
                                                             <input
                                                                 type="file"
                                                                 className="profile-field__input"
-                                                                accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                                                                accept="application/pdf,.pdf"
                                                                 onChange={(event) => {
                                                                     const file = event.target.files?.[0];
-                                                                    handleSectionFieldChange(
-                                                                        entryIndex,
-                                                                        field.name,
-                                                                        file?.name || ''
-                                                                    );
+                                                                    handleSectionFileChange(entryIndex, file);
                                                                 }}
                                                             />
                                                             {entry[field.name] ? (
@@ -1642,6 +2376,48 @@ export default function Profile() {
                                 disabled={isSavingSections}
                             >
                                 {isSavingSections ? 'Saving...' : 'Save section'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+
+            {sectionDraft && entryToRemoveIndex !== null ? (
+                <div className="profile-modal-backdrop" onClick={handleCancelRemoveDraftEntry}>
+                    <div
+                        className="profile-confirm-modal"
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="remove-entry-title"
+                        aria-describedby="remove-entry-copy"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="profile-confirm-modal__header">
+                            <div className="profile-confirm-modal__icon" aria-hidden="true">
+                                <AlertTriangle size={22} />
+                            </div>
+                            <h2 id="remove-entry-title" className="profile-confirm-modal__title">
+                                Remove this entry?
+                            </h2>
+                            <p id="remove-entry-copy" className="profile-confirm-modal__copy">
+                                This will remove entry {entryToRemoveIndex + 1} from {entryToRemoveLabel}. Save the section to keep the change.
+                            </p>
+                        </div>
+
+                        <div className="profile-confirm-modal__actions">
+                            <button
+                                type="button"
+                                className="profile-modal__button profile-modal__button--secondary"
+                                onClick={handleCancelRemoveDraftEntry}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="profile-modal__button profile-modal__button--danger"
+                                onClick={handleConfirmRemoveDraftEntry}
+                            >
+                                Remove entry
                             </button>
                         </div>
                     </div>
@@ -1764,6 +2540,39 @@ export default function Profile() {
                                     </div>
                                 </label>
                             </div>
+
+                            <label className="profile-field">
+                                <span className="profile-field__label">LinkedIn URL</span>
+                                <input
+                                    type="url"
+                                    className="profile-field__input"
+                                    value={profileDraft.linkedin_url}
+                                    onChange={(event) => handleDraftChange('linkedin_url', event.target.value)}
+                                    placeholder="https://www.linkedin.com/in/..."
+                                />
+                            </label>
+
+                            <label className="profile-field">
+                                <span className="profile-field__label">GitHub URL</span>
+                                <input
+                                    type="url"
+                                    className="profile-field__input"
+                                    value={profileDraft.github_url}
+                                    onChange={(event) => handleDraftChange('github_url', event.target.value)}
+                                    placeholder="https://github.com/..."
+                                />
+                            </label>
+
+                            <label className="profile-field">
+                                <span className="profile-field__label">Portfolio URL</span>
+                                <input
+                                    type="url"
+                                    className="profile-field__input"
+                                    value={profileDraft.portfolio_url}
+                                    onChange={(event) => handleDraftChange('portfolio_url', event.target.value)}
+                                    placeholder="https://..."
+                                />
+                            </label>
                         </div>
 
                         <div className="profile-modal__footer">
@@ -1788,43 +2597,6 @@ export default function Profile() {
                 </div>
             ) : null}
 
-            {isLogoutConfirmOpen ? (
-                <div className="profile-modal-backdrop" onClick={handleCloseLogoutConfirm}>
-                    <div
-                        className="profile-confirm-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="logout-confirm-title"
-                        onClick={(event) => event.stopPropagation()}
-                    >
-                        <div className="profile-confirm-modal__header">
-                            <h2 id="logout-confirm-title" className="profile-confirm-modal__title">
-                                Are you sure?
-                            </h2>
-                            <p className="profile-confirm-modal__copy">
-                                You are about to log out of your account.
-                            </p>
-                        </div>
-
-                        <div className="profile-confirm-modal__actions">
-                            <button
-                                type="button"
-                                className="profile-modal__button profile-modal__button--secondary"
-                                onClick={handleCloseLogoutConfirm}
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="button"
-                                className="profile-modal__button profile-modal__button--danger"
-                                onClick={logout}
-                            >
-                                Logout
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            ) : null}
         </>
     );
 }

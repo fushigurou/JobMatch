@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, User, MapPin, Building2 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
+import ThemeToggle from '../components/ThemeToggle';
 import '../style/Auth.css';
 
 export default function Auth() {
@@ -125,6 +126,8 @@ export default function Auth() {
 
     return (
         <div className="auth-container">
+            <ThemeToggle className="auth-theme-toggle" />
+
             <div className="auth-content">
                 <div className="auth-top-section">
                     <div className="auth-logo-container" aria-hidden="true">

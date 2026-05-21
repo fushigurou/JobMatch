@@ -15,6 +15,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Post;
 
 #[ORM\Entity(repositoryClass: ExperiencesRepository::class)]
+#[ORM\HasLifecycleCallbacks]
 #[ApiResource(
     operations: [
         new Get(
@@ -60,7 +61,7 @@ class Experiences
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $description = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE)]
+    #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
     private ?\DateTime $start_date = null;
 
     #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
@@ -71,6 +72,18 @@ class Experiences
 
     #[ORM\Column]
     private ?\DateTime $created_at = null;
+
+    #[ORM\PrePersist]
+    public function onPrePersist(): void
+    {
+        if ($this->created_at === null) {
+            $this->created_at = new \DateTime();
+        }
+
+        if ($this->is_current === null) {
+            $this->is_current = false;
+        }
+    }
 
     public function getId(): ?int
     {
@@ -142,7 +155,7 @@ class Experiences
         return $this->start_date;
     }
 
-    public function setStartDate(\DateTime $start_date): static
+    public function setStartDate(?\DateTime $start_date): static
     {
         $this->start_date = $start_date;
 

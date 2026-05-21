@@ -23,6 +23,9 @@ class UserSkills
     #[ORM\JoinColumn(nullable: false)]
     private ?Skills $skill = null;
 
+    #[ORM\Column(length: 100, nullable: true)]
+    private ?string $category = null;
+
     #[ORM\Column]
     private ?\DateTime $added_at = null;
 
@@ -51,6 +54,18 @@ class UserSkills
     public function setSkill(?Skills $skill): static
     {
         $this->skill = $skill;
+
+        return $this;
+    }
+
+    public function getCategory(): ?string
+    {
+        return $this->category;
+    }
+
+    public function setCategory(?string $category): static
+    {
+        $this->category = $category;
 
         return $this;
     }

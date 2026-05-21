@@ -120,6 +120,20 @@ class Users implements UserInterface, PasswordAuthenticatedUserInterface
     #[Groups(['user:read'])]
     private Collection $experiences;
 
+    /**
+     * @var Collection<int, Projects>
+     */
+    #[ORM\OneToMany(targetEntity: Projects::class, mappedBy: 'user', orphanRemoval: true)]
+    #[Groups(['user:read'])]
+    private Collection $projects;
+
+    /**
+     * @var Collection<int, Languages>
+     */
+    #[ORM\OneToMany(targetEntity: Languages::class, mappedBy: 'user', orphanRemoval: true)]
+    #[Groups(['user:read'])]
+    private Collection $languages;
+
     #[ORM\OneToOne(mappedBy: 'user', cascade: ['persist', 'remove'])]
     #[Groups(['user:read'])]
     private ?Resumes $resumes = null;
@@ -134,6 +148,8 @@ class Users implements UserInterface, PasswordAuthenticatedUserInterface
         $this->skillAssessments = new ArrayCollection();
         $this->certificates     = new ArrayCollection();
         $this->experiences      = new ArrayCollection();
+        $this->projects         = new ArrayCollection();
+        $this->languages        = new ArrayCollection();
     }
 
     // ─── Lifecycle Callbacks ───────────────────────────────────────────────────
@@ -371,6 +387,64 @@ class Users implements UserInterface, PasswordAuthenticatedUserInterface
         if ($this->experiences->removeElement($experience)) {
             if ($experience->getUser() === $this) {
                 $experience->setUser(null);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, Projects>
+     */
+    public function getProjects(): Collection
+    {
+        return $this->projects;
+    }
+
+    public function addProject(Projects $project): static
+    {
+        if (!$this->projects->contains($project)) {
+            $this->projects->add($project);
+            $project->setUser($this);
+        }
+
+        return $this;
+    }
+
+    public function removeProject(Projects $project): static
+    {
+        if ($this->projects->removeElement($project)) {
+            if ($project->getUser() === $this) {
+                $project->setUser(null);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, Languages>
+     */
+    public function getLanguages(): Collection
+    {
+        return $this->languages;
+    }
+
+    public function addLanguage(Languages $language): static
+    {
+        if (!$this->languages->contains($language)) {
+            $this->languages->add($language);
+            $language->setUser($this);
+        }
+
+        return $this;
+    }
+
+    public function removeLanguage(Languages $language): static
+    {
+        if ($this->languages->removeElement($language)) {
+            if ($language->getUser() === $this) {
+                $language->setUser(null);
             }
         }
 

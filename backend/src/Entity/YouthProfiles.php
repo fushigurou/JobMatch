@@ -62,6 +62,15 @@ class YouthProfiles
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $about_me = null;
 
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $linkedin_url = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $github_url = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $portfolio_url = null;
+
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $profile_sections = null;
 
@@ -165,6 +174,42 @@ class YouthProfiles
     public function setAboutMe(?string $about_me): static
     {
         $this->about_me = $about_me;
+
+        return $this;
+    }
+
+    public function getLinkedinUrl(): ?string
+    {
+        return $this->linkedin_url;
+    }
+
+    public function setLinkedinUrl(?string $linkedin_url): static
+    {
+        $this->linkedin_url = $linkedin_url;
+
+        return $this;
+    }
+
+    public function getGithubUrl(): ?string
+    {
+        return $this->github_url;
+    }
+
+    public function setGithubUrl(?string $github_url): static
+    {
+        $this->github_url = $github_url;
+
+        return $this;
+    }
+
+    public function getPortfolioUrl(): ?string
+    {
+        return $this->portfolio_url;
+    }
+
+    public function setPortfolioUrl(?string $portfolio_url): static
+    {
+        $this->portfolio_url = $portfolio_url;
 
         return $this;
     }

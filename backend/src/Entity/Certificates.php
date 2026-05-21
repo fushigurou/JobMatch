@@ -14,6 +14,7 @@ use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Post;
 
 #[ORM\Entity(repositoryClass: CertificatesRepository::class)]
+#[ORM\HasLifecycleCallbacks]
 #[ApiResource(
     operations: [
         new Get(
@@ -56,7 +57,7 @@ class Certificates
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $badge_url = null;
 
-    #[ORM\Column]
+    #[ORM\Column(nullable: true)]
     private ?\DateTime $issued_at = null;
 
     #[ORM\Column(length: 255, nullable: true)]
@@ -64,6 +65,14 @@ class Certificates
 
     #[ORM\Column]
     private ?\DateTime $created_at = null;
+
+    #[ORM\PrePersist]
+    public function onPrePersist(): void
+    {
+        if ($this->created_at === null) {
+            $this->created_at = new \DateTime();
+        }
+    }
 
     public function getId(): ?int
     {
@@ -123,7 +132,7 @@ class Certificates
         return $this->issued_at;
     }
 
-    public function setIssuedAt(\DateTime $issued_at): static
+    public function setIssuedAt(?\DateTime $issued_at): static
     {
         $this->issued_at = $issued_at;
 

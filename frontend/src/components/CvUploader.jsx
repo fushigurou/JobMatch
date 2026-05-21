@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { CheckCircle, FileText, Loader, Upload, XCircle } from 'lucide-react';
-import api from '../services/api';
+import api, { getApiErrorMessage } from '../services/api';
 
 const MAX_CV_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -53,7 +53,7 @@ export default function CvUploader({ onDataExtracted }) {
             onDataExtracted(payload.data);
         } catch (error) {
             setStatus('error');
-            setMessage(error.response?.data?.error || error.message || 'Unable to parse this CV.');
+            setMessage(getApiErrorMessage(error, 'Unable to parse this CV.'));
         } finally {
             if (inputRef.current) {
                 inputRef.current.value = '';

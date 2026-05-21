@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import tunisia from '../data/Locations';
+
+const LANGUAGE_LEVELS = ['Native', 'Professional', 'Fluent', 'Intermediate', 'Basic'];
 
 const COLLECTION_CONFIGS = {
     experiences: {
@@ -15,12 +17,6 @@ const COLLECTION_CONFIGS = {
             { name: 'is_current', label: 'Current role', type: 'checkbox' },
             { name: 'description', label: 'Description', type: 'textarea', wide: true },
         ],
-        summarize: (item) => ({
-            title: item.job_title || 'Untitled role',
-            subtitle: item.company_name || 'Company not set',
-            meta: item.is_current ? `${item.start_date || 'Start'} - Present` : [item.start_date, item.end_date].filter(Boolean).join(' - '),
-            description: item.description,
-        }),
     },
     certificates: {
         title: 'Certificates',
@@ -30,12 +26,8 @@ const COLLECTION_CONFIGS = {
             { name: 'title', label: 'Title' },
             { name: 'issuer', label: 'Issuer' },
             { name: 'issued_at', label: 'Issue date', type: 'date' },
+            { name: 'credential_url', label: 'Credential URL', type: 'url', wide: true },
         ],
-        summarize: (item) => ({
-            title: item.title || 'Untitled certificate',
-            subtitle: item.issuer || 'Issuer not set',
-            meta: item.issued_at,
-        }),
     },
     education: {
         title: 'Education',
@@ -48,12 +40,8 @@ const COLLECTION_CONFIGS = {
             { name: 'start_date', label: 'Start date', type: 'date' },
             { name: 'end_date', label: 'End date', type: 'date' },
             { name: 'is_current', label: 'Currently studying', type: 'checkbox' },
+            { name: 'description', label: 'Description', type: 'textarea', wide: true },
         ],
-        summarize: (item) => ({
-            title: item.degree || 'Education',
-            subtitle: [item.institution, item.field].filter(Boolean).join(' - ') || 'Institution not set',
-            meta: item.is_current ? `${item.start_date || 'Start'} - Present` : [item.start_date, item.end_date].filter(Boolean).join(' - '),
-        }),
     },
 };
 
@@ -62,7 +50,7 @@ function createId(prefix) {
 }
 
 function cleanText(value) {
-    return typeof value === 'string' ? value.trim() : '';
+    return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
 }
 
 function normalizeDate(value) {
@@ -76,17 +64,43 @@ function normalizeDate(value) {
         return `${text}-01`;
     }
 
+    if (/^\d{4}$/.test(text)) {
+        return `${text}-01-01`;
+    }
+
     return '';
 }
 
-function normalizeSkills(skills) {
+function normalizeSkillList(skills) {
     if (!Array.isArray(skills)) {
         return [];
     }
 
     return skills
         .map((skill) => cleanText(typeof skill === 'string' ? skill : skill?.name))
-        .filter(Boolean);
+        .filter(Boolean)
+        .filter((skill, index, list) => list.indexOf(skill) === index);
+}
+
+function normalizeSkillCategories(data) {
+    const categories = Array.isArray(data?.skill_categories) ? data.skill_categories : [];
+    const normalizedCategories = categories
+        .map((category) => ({
+            id: category?.id || createId('skill_category'),
+            category: cleanText(category?.category) || 'Skills',
+            skills: normalizeSkillList(category?.skills),
+        }))
+        .filter((category) => category.category || category.skills.length);
+
+    if (normalizedCategories.length) {
+        return normalizedCategories;
+    }
+
+    const flatSkills = normalizeSkillList(data?.skills);
+
+    return flatSkills.length
+        ? [{ id: createId('skill_category'), category: 'Skills', skills: flatSkills }]
+        : [{ id: createId('skill_category'), category: 'Skills', skills: [] }];
 }
 
 function emptyCollectionItem(collectionKey) {
@@ -118,6 +132,35 @@ function normalizeCollection(data, collectionKey) {
     ));
 }
 
+function normalizeProjects(data) {
+    const entries = Array.isArray(data?.projects) ? data.projects : [];
+
+    return entries.map((project) => ({
+        id: project?.id || createId('project'),
+        title: cleanText(project?.title),
+        description: cleanText(project?.description),
+        technologies: normalizeSkillList(project?.technologies),
+        start_date: normalizeDate(project?.start_date),
+        end_date: normalizeDate(project?.end_date),
+        is_current: Boolean(project?.is_current),
+        project_url: cleanText(project?.project_url || project?.url),
+    }));
+}
+
+function normalizeLanguages(data) {
+    const entries = Array.isArray(data?.languages) ? data.languages : [];
+
+    return entries.map((language) => {
+        const level = cleanText(language?.level || language?.proficiency);
+
+        return {
+            id: language?.id || createId('language'),
+            language: cleanText(language?.language),
+            level: LANGUAGE_LEVELS.includes(level) ? level : 'Intermediate',
+        };
+    });
+}
+
 function normalizeInitialData(data) {
     return {
         first_name: cleanText(data?.first_name),
@@ -128,17 +171,26 @@ function normalizeInitialData(data) {
         phone: cleanText(data?.phone),
         city: cleanText(data?.city),
         region: cleanText(data?.region),
-        skills: normalizeSkills(data?.skills),
+        linkedin_url: cleanText(data?.linkedin_url),
+        github_url: cleanText(data?.github_url),
+        portfolio_url: cleanText(data?.portfolio_url),
+        skill_categories: normalizeSkillCategories(data),
         experiences: normalizeCollection(data, 'experiences'),
+        projects: normalizeProjects(data),
+        languages: normalizeLanguages(data),
         certificates: normalizeCollection(data, 'certificates'),
         education: normalizeCollection(data, 'education'),
     };
 }
 
+function flattenSkills(skillCategories) {
+    return skillCategories.flatMap((category) => category.skills || []);
+}
+
 export default function CvReviewForm({ data, onSave, isSaving = false }) {
     const [formData, setFormData] = useState(() => normalizeInitialData(data));
-    const [skillDraft, setSkillDraft] = useState('');
-    const [editingCards, setEditingCards] = useState({});
+    const [skillDrafts, setSkillDrafts] = useState({});
+    const [technologyDrafts, setTechnologyDrafts] = useState({});
 
     const regionOptions = useMemo(() => {
         const options = Object.keys(tunisia);
@@ -162,25 +214,66 @@ export default function CvReviewForm({ data, onSave, isSaving = false }) {
         }));
     };
 
-    const handleAddSkill = () => {
-        const nextSkill = skillDraft.trim();
+    const handleCategoryNameChange = (categoryId, value) => {
+        setFormData((currentData) => ({
+            ...currentData,
+            skill_categories: currentData.skill_categories.map((category) =>
+                category.id === categoryId ? { ...category, category: value } : category
+            ),
+        }));
+    };
 
-        if (!nextSkill || formData.skills.includes(nextSkill)) {
+    const handleAddSkill = (categoryId) => {
+        const nextSkill = cleanText(skillDrafts[categoryId]);
+
+        if (!nextSkill) {
             return;
         }
 
         setFormData((currentData) => ({
             ...currentData,
-            skills: [...currentData.skills, nextSkill],
+            skill_categories: currentData.skill_categories.map((category) => {
+                if (category.id !== categoryId || category.skills.includes(nextSkill)) {
+                    return category;
+                }
+
+                return { ...category, skills: [...category.skills, nextSkill] };
+            }),
         }));
-        setSkillDraft('');
+        setSkillDrafts((currentDrafts) => ({ ...currentDrafts, [categoryId]: '' }));
     };
 
-    const handleRemoveSkill = (skillToRemove) => {
+    const handleRemoveSkill = (categoryId, skillToRemove) => {
         setFormData((currentData) => ({
             ...currentData,
-            skills: currentData.skills.filter((skill) => skill !== skillToRemove),
+            skill_categories: currentData.skill_categories.map((category) =>
+                category.id === categoryId
+                    ? { ...category, skills: category.skills.filter((skill) => skill !== skillToRemove) }
+                    : category
+            ),
         }));
+    };
+
+    const handleAddCategory = () => {
+        const category = { id: createId('skill_category'), category: '', skills: [] };
+
+        setFormData((currentData) => ({
+            ...currentData,
+            skill_categories: [...currentData.skill_categories, category],
+        }));
+    };
+
+    const handleRemoveCategory = (categoryId) => {
+        setFormData((currentData) => {
+            const nextCategories = currentData.skill_categories.filter((category) => category.id !== categoryId);
+
+            return {
+                ...currentData,
+                skill_categories: nextCategories.length
+                    ? nextCategories
+                    : [{ id: createId('skill_category'), category: 'Skills', skills: [] }],
+            };
+        });
     };
 
     const handleCollectionFieldChange = (collectionKey, index, field, value) => {
@@ -193,15 +286,9 @@ export default function CvReviewForm({ data, onSave, isSaving = false }) {
     };
 
     const handleAddCollectionItem = (collectionKey) => {
-        const item = emptyCollectionItem(collectionKey);
-
         setFormData((currentData) => ({
             ...currentData,
-            [collectionKey]: [...currentData[collectionKey], item],
-        }));
-        setEditingCards((currentCards) => ({
-            ...currentCards,
-            [`${collectionKey}:${item.id}`]: true,
+            [collectionKey]: [...currentData[collectionKey], emptyCollectionItem(collectionKey)],
         }));
     };
 
@@ -212,9 +299,111 @@ export default function CvReviewForm({ data, onSave, isSaving = false }) {
         }));
     };
 
+    const handleAddProject = () => {
+        setFormData((currentData) => ({
+            ...currentData,
+            projects: [
+                ...currentData.projects,
+                {
+                    id: createId('project'),
+                    title: '',
+                    description: '',
+                    technologies: [],
+                    start_date: '',
+                    end_date: '',
+                    is_current: false,
+                    project_url: '',
+                },
+            ],
+        }));
+    };
+
+    const handleProjectFieldChange = (projectId, field, value) => {
+        setFormData((currentData) => ({
+            ...currentData,
+            projects: currentData.projects.map((project) =>
+                project.id === projectId ? { ...project, [field]: value } : project
+            ),
+        }));
+    };
+
+    const handleRemoveProject = (projectId) => {
+        setFormData((currentData) => ({
+            ...currentData,
+            projects: currentData.projects.filter((project) => project.id !== projectId),
+        }));
+    };
+
+    const handleAddTechnology = (projectId) => {
+        const nextTechnology = cleanText(technologyDrafts[projectId]);
+
+        if (!nextTechnology) {
+            return;
+        }
+
+        setFormData((currentData) => ({
+            ...currentData,
+            projects: currentData.projects.map((project) => {
+                if (project.id !== projectId || project.technologies.includes(nextTechnology)) {
+                    return project;
+                }
+
+                return { ...project, technologies: [...project.technologies, nextTechnology] };
+            }),
+        }));
+        setTechnologyDrafts((currentDrafts) => ({ ...currentDrafts, [projectId]: '' }));
+    };
+
+    const handleRemoveTechnology = (projectId, technologyToRemove) => {
+        setFormData((currentData) => ({
+            ...currentData,
+            projects: currentData.projects.map((project) =>
+                project.id === projectId
+                    ? {
+                        ...project,
+                        technologies: project.technologies.filter((technology) => technology !== technologyToRemove),
+                    }
+                    : project
+            ),
+        }));
+    };
+
+    const handleAddLanguage = () => {
+        setFormData((currentData) => ({
+            ...currentData,
+            languages: [
+                ...currentData.languages,
+                { id: createId('language'), language: '', level: 'Intermediate' },
+            ],
+        }));
+    };
+
+    const handleLanguageFieldChange = (languageId, field, value) => {
+        setFormData((currentData) => ({
+            ...currentData,
+            languages: currentData.languages.map((language) =>
+                language.id === languageId ? { ...language, [field]: value } : language
+            ),
+        }));
+    };
+
+    const handleRemoveLanguage = (languageId) => {
+        setFormData((currentData) => ({
+            ...currentData,
+            languages: currentData.languages.filter((language) => language.id !== languageId),
+        }));
+    };
+
     const handleSubmit = (event) => {
         event.preventDefault();
-        onSave(formData);
+        onSave({
+            ...formData,
+            skill_categories: formData.skill_categories.map((category) => ({
+                category: cleanText(category.category) || 'Skills',
+                skills: normalizeSkillList(category.skills),
+            })),
+            skills: flattenSkills(formData.skill_categories),
+        });
     };
 
     const renderCollectionField = (collectionKey, item, itemIndex, field) => {
@@ -249,7 +438,7 @@ export default function CvReviewForm({ data, onSave, isSaving = false }) {
         }
 
         return (
-            <label className="cv-review-field" key={field.name}>
+            <label className={field.wide ? 'cv-review-field cv-review-field--wide' : 'cv-review-field'} key={field.name}>
                 <span>{field.label}</span>
                 <input
                     type={field.type || 'text'}
@@ -282,56 +471,26 @@ export default function CvReviewForm({ data, onSave, isSaving = false }) {
 
                 {entries.length ? (
                     <div className="cv-review-card-list">
-                        {entries.map((item, itemIndex) => {
-                            const summary = config.summarize(item);
-                            const editKey = `${collectionKey}:${item.id}`;
-                            const isEditing = Boolean(editingCards[editKey]);
-
-                            return (
-                                <article className="cv-review-card" key={item.id || itemIndex}>
-                                    <div className="cv-review-card__summary">
-                                        <div>
-                                            <strong>{summary.title}</strong>
-                                            {summary.subtitle ? <span>{summary.subtitle}</span> : null}
-                                            {summary.meta ? <small>{summary.meta}</small> : null}
-                                            {summary.description ? <p>{summary.description}</p> : null}
-                                        </div>
-
-                                        <div className="cv-review-card__actions">
-                                            <button
-                                                type="button"
-                                                className="cv-review-icon-button"
-                                                aria-label={isEditing ? 'Done editing' : 'Edit item'}
-                                                onClick={() =>
-                                                    setEditingCards((currentCards) => ({
-                                                        ...currentCards,
-                                                        [editKey]: !isEditing,
-                                                    }))
-                                                }
-                                            >
-                                                {isEditing ? <Check size={16} /> : <Pencil size={16} />}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="cv-review-icon-button cv-review-icon-button--danger"
-                                                aria-label="Delete item"
-                                                onClick={() => handleRemoveCollectionItem(collectionKey, itemIndex)}
-                                            >
-                                                <Trash2 size={16} />
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {isEditing ? (
-                                        <div className="cv-review-grid">
-                                            {config.fields.map((field) =>
-                                                renderCollectionField(collectionKey, item, itemIndex, field)
-                                            )}
-                                        </div>
-                                    ) : null}
-                                </article>
-                            );
-                        })}
+                        {entries.map((item, itemIndex) => (
+                            <article className="cv-review-card" key={item.id || itemIndex}>
+                                <div className="cv-review-card__summary">
+                                    <strong>{config.title.slice(0, -1)} {itemIndex + 1}</strong>
+                                    <button
+                                        type="button"
+                                        className="cv-review-icon-button cv-review-icon-button--danger"
+                                        aria-label={`Delete ${config.title.slice(0, -1).toLowerCase()}`}
+                                        onClick={() => handleRemoveCollectionItem(collectionKey, itemIndex)}
+                                    >
+                                        <Trash2 size={16} />
+                                    </button>
+                                </div>
+                                <div className="cv-review-grid">
+                                    {config.fields.map((field) =>
+                                        renderCollectionField(collectionKey, item, itemIndex, field)
+                                    )}
+                                </div>
+                            </article>
+                        ))}
                     </div>
                 ) : (
                     <p className="cv-review-empty">{config.emptyText}</p>
@@ -427,6 +586,33 @@ export default function CvReviewForm({ data, onSave, isSaving = false }) {
                     </label>
 
                     <label className="cv-review-field cv-review-field--wide">
+                        <span>LinkedIn URL</span>
+                        <input
+                            type="url"
+                            value={formData.linkedin_url}
+                            onChange={(event) => handleBasicChange('linkedin_url', event.target.value)}
+                        />
+                    </label>
+
+                    <label className="cv-review-field cv-review-field--wide">
+                        <span>GitHub URL</span>
+                        <input
+                            type="url"
+                            value={formData.github_url}
+                            onChange={(event) => handleBasicChange('github_url', event.target.value)}
+                        />
+                    </label>
+
+                    <label className="cv-review-field cv-review-field--wide">
+                        <span>Portfolio URL</span>
+                        <input
+                            type="url"
+                            value={formData.portfolio_url}
+                            onChange={(event) => handleBasicChange('portfolio_url', event.target.value)}
+                        />
+                    </label>
+
+                    <label className="cv-review-field cv-review-field--wide">
                         <span>About me</span>
                         <textarea
                             value={formData.about_me}
@@ -442,42 +628,288 @@ export default function CvReviewForm({ data, onSave, isSaving = false }) {
                     <h3>Skills</h3>
                 </div>
 
-                <div className="cv-review-skills">
-                    {formData.skills.map((skill) => (
-                        <span className="cv-review-skill" key={skill}>
-                            {skill}
-                            <button
-                                type="button"
-                                aria-label={`Remove ${skill}`}
-                                onClick={() => handleRemoveSkill(skill)}
-                            >
-                                <X size={14} />
-                            </button>
-                        </span>
+                <div className="cv-review-category-list">
+                    {formData.skill_categories.map((category) => (
+                        <article className="cv-review-category" key={category.id}>
+                            <div className="cv-review-category__header">
+                                <label className="cv-review-field">
+                                    <span>Category</span>
+                                    <input
+                                        type="text"
+                                        value={category.category}
+                                        onChange={(event) =>
+                                            handleCategoryNameChange(category.id, event.target.value)
+                                        }
+                                        placeholder="Skills"
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    className="cv-review-icon-button cv-review-icon-button--danger"
+                                    aria-label="Delete skill category"
+                                    onClick={() => handleRemoveCategory(category.id)}
+                                >
+                                    <Trash2 size={16} />
+                                </button>
+                            </div>
+
+                            <div className="cv-review-skills">
+                                {category.skills.map((skill) => (
+                                    <span className="cv-review-skill" key={skill}>
+                                        {skill}
+                                        <button
+                                            type="button"
+                                            aria-label={`Remove ${skill}`}
+                                            onClick={() => handleRemoveSkill(category.id, skill)}
+                                        >
+                                            <X size={14} />
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+
+                            <div className="cv-review-skill-input">
+                                <input
+                                    type="text"
+                                    value={skillDrafts[category.id] || ''}
+                                    onChange={(event) =>
+                                        setSkillDrafts((currentDrafts) => ({
+                                            ...currentDrafts,
+                                            [category.id]: event.target.value,
+                                        }))
+                                    }
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'Enter') {
+                                            event.preventDefault();
+                                            handleAddSkill(category.id);
+                                        }
+                                    }}
+                                    placeholder="Add a skill"
+                                />
+                                <button
+                                    type="button"
+                                    className="cv-review-button"
+                                    onClick={() => handleAddSkill(category.id)}
+                                >
+                                    <Plus size={16} />
+                                    <span>Add skill</span>
+                                </button>
+                            </div>
+                        </article>
                     ))}
                 </div>
 
-                <div className="cv-review-skill-input">
-                    <input
-                        type="text"
-                        value={skillDraft}
-                        onChange={(event) => setSkillDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                                event.preventDefault();
-                                handleAddSkill();
-                            }
-                        }}
-                        placeholder="Add a skill"
-                    />
-                    <button type="button" className="cv-review-button" onClick={handleAddSkill}>
-                        <Plus size={16} />
-                        <span>Add</span>
-                    </button>
-                </div>
+                <button type="button" className="cv-review-button cv-review-button--ghost" onClick={handleAddCategory}>
+                    <Plus size={16} />
+                    <span>Add category</span>
+                </button>
             </section>
 
-            {Object.keys(COLLECTION_CONFIGS).map(renderCollection)}
+            {renderCollection('experiences')}
+
+            <section className="cv-review-section">
+                <div className="cv-review-section__header">
+                    <h3>Projects</h3>
+                    <button type="button" className="cv-review-button cv-review-button--ghost" onClick={handleAddProject}>
+                        <Plus size={16} />
+                        <span>Add project</span>
+                    </button>
+                </div>
+
+                {formData.projects.length ? (
+                    <div className="cv-review-card-list">
+                        {formData.projects.map((project) => (
+                            <article className="cv-review-card" key={project.id}>
+                                <div className="cv-review-card__summary">
+                                    <strong>{project.title || 'Project'}</strong>
+                                    <button
+                                        type="button"
+                                        className="cv-review-icon-button cv-review-icon-button--danger"
+                                        aria-label="Delete project"
+                                        onClick={() => handleRemoveProject(project.id)}
+                                    >
+                                        <Trash2 size={16} />
+                                    </button>
+                                </div>
+
+                                <div className="cv-review-grid">
+                                    <label className="cv-review-field cv-review-field--wide">
+                                        <span>Title</span>
+                                        <input
+                                            type="text"
+                                            value={project.title}
+                                            onChange={(event) =>
+                                                handleProjectFieldChange(project.id, 'title', event.target.value)
+                                            }
+                                        />
+                                    </label>
+
+                                    <div className="cv-review-field cv-review-field--wide">
+                                        <span>Technologies</span>
+                                        <div className="cv-review-skills">
+                                            {project.technologies.map((technology) => (
+                                                <span className="cv-review-skill" key={technology}>
+                                                    {technology}
+                                                    <button
+                                                        type="button"
+                                                        aria-label={`Remove ${technology}`}
+                                                        onClick={() => handleRemoveTechnology(project.id, technology)}
+                                                    >
+                                                        <X size={14} />
+                                                    </button>
+                                                </span>
+                                            ))}
+                                        </div>
+                                        <div className="cv-review-skill-input">
+                                            <input
+                                                type="text"
+                                                value={technologyDrafts[project.id] || ''}
+                                                onChange={(event) =>
+                                                    setTechnologyDrafts((currentDrafts) => ({
+                                                        ...currentDrafts,
+                                                        [project.id]: event.target.value,
+                                                    }))
+                                                }
+                                                onKeyDown={(event) => {
+                                                    if (event.key === 'Enter') {
+                                                        event.preventDefault();
+                                                        handleAddTechnology(project.id);
+                                                    }
+                                                }}
+                                                placeholder="Add a technology"
+                                            />
+                                            <button
+                                                type="button"
+                                                className="cv-review-button"
+                                                onClick={() => handleAddTechnology(project.id)}
+                                            >
+                                                <Plus size={16} />
+                                                <span>Add</span>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <label className="cv-review-field cv-review-field--wide">
+                                        <span>Description</span>
+                                        <textarea
+                                            value={project.description}
+                                            onChange={(event) =>
+                                                handleProjectFieldChange(project.id, 'description', event.target.value)
+                                            }
+                                            rows={4}
+                                        />
+                                    </label>
+
+                                    <label className="cv-review-field">
+                                        <span>Start date</span>
+                                        <input
+                                            type="date"
+                                            value={project.start_date}
+                                            onChange={(event) =>
+                                                handleProjectFieldChange(project.id, 'start_date', event.target.value)
+                                            }
+                                        />
+                                    </label>
+
+                                    <label className="cv-review-field">
+                                        <span>End date</span>
+                                        <input
+                                            type="date"
+                                            value={project.end_date}
+                                            onChange={(event) =>
+                                                handleProjectFieldChange(project.id, 'end_date', event.target.value)
+                                            }
+                                        />
+                                    </label>
+
+                                    <label className="cv-review-checkbox">
+                                        <input
+                                            type="checkbox"
+                                            checked={Boolean(project.is_current)}
+                                            onChange={(event) =>
+                                                handleProjectFieldChange(project.id, 'is_current', event.target.checked)
+                                            }
+                                        />
+                                        <span>Current project</span>
+                                    </label>
+
+                                    <label className="cv-review-field">
+                                        <span>Project URL</span>
+                                        <input
+                                            type="url"
+                                            value={project.project_url}
+                                            onChange={(event) =>
+                                                handleProjectFieldChange(project.id, 'project_url', event.target.value)
+                                            }
+                                        />
+                                    </label>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="cv-review-empty">No projects detected.</p>
+                )}
+            </section>
+
+            <section className="cv-review-section">
+                <div className="cv-review-section__header">
+                    <h3>Languages</h3>
+                    <button type="button" className="cv-review-button cv-review-button--ghost" onClick={handleAddLanguage}>
+                        <Plus size={16} />
+                        <span>Add language</span>
+                    </button>
+                </div>
+
+                {formData.languages.length ? (
+                    <div className="cv-review-language-list">
+                        {formData.languages.map((language) => (
+                            <div className="cv-review-language-row" key={language.id}>
+                                <label className="cv-review-field">
+                                    <span>Language</span>
+                                    <input
+                                        type="text"
+                                        value={language.language}
+                                        onChange={(event) =>
+                                            handleLanguageFieldChange(language.id, 'language', event.target.value)
+                                        }
+                                    />
+                                </label>
+
+                                <label className="cv-review-field">
+                                    <span>Level</span>
+                                    <select
+                                        value={language.level}
+                                        onChange={(event) =>
+                                            handleLanguageFieldChange(language.id, 'level', event.target.value)
+                                        }
+                                    >
+                                        {LANGUAGE_LEVELS.map((level) => (
+                                            <option key={level} value={level}>
+                                                {level}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+
+                                <button
+                                    type="button"
+                                    className="cv-review-icon-button cv-review-icon-button--danger"
+                                    aria-label="Delete language"
+                                    onClick={() => handleRemoveLanguage(language.id)}
+                                >
+                                    <Trash2 size={16} />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="cv-review-empty">No languages detected.</p>
+                )}
+            </section>
+
+            {renderCollection('certificates')}
+            {renderCollection('education')}
 
             <div className="cv-review-footer">
                 <button type="submit" className="cv-review-button cv-review-button--primary" disabled={isSaving}>

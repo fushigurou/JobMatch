@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, X } from 'lucide-react';
 import CvReviewForm from './CvReviewForm';
 import CvUploader from './CvUploader';
+import { getApiErrorMessage } from '../services/api';
 import '../style/CvParser.css';
 
 export default function CvParserModal({ onClose, onSave }) {
@@ -25,7 +26,7 @@ export default function CvParserModal({ onClose, onSave }) {
             setIsSaving(false);
             onClose();
         } catch (error) {
-            setSaveError(error.response?.data?.message || error.message || 'Unable to save profile data.');
+            setSaveError(getApiErrorMessage(error, 'Unable to save profile data.'));
             setIsSaving(false);
         }
     };
